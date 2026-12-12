@@ -2,7 +2,7 @@
 "use strict";
 
 const BLURBS = {
-	home: "Every infusion, relic, enemy and room in the game, straight from its configs",
+	home: "Every power, relic, enemy and room in the game, straight from its configs",
 	engines: "Hades style boons, one per slot plus as many passives as you find",
 	relics: "Small stacking upgrades from elites, treasure and shops",
 	enemies: "What spawns, when it starts showing up and how long it takes to drop",
@@ -13,7 +13,7 @@ const BLURBS = {
 	runs: "Every run played, how it went and what got picked",
 };
 const PAGES = [
-	["", "Overview"], ["engines", "Infusions"], ["relics", "Relics"], ["enemies", "Enemies"], ["boss", "Bosses"],
+	["", "Overview"], ["engines", "Powers"], ["relics", "Relics"], ["enemies", "Enemies"], ["boss", "Bosses"],
 	["rooms", "Rooms"], ["weapon", "Weapon"], ["systems", "Systems"], ["runs", "Runs"],
 ];
 const SLOT_ORDER = ["Shot", "Special", "Throw", "Dash", "Passive"];
@@ -105,7 +105,7 @@ const relicOrder = () => [...D.Build.RARITY_ORDER, "Cursed"];
 // overview ---------------------------------------------------------------------------------------------------------
 function pageHome() {
 	const c = (o) => Object.keys(o).length;
-	const tiles = [[c(D.Engines), "infusions"], [c(D.Relics), "relics"], [c(D.Enemies), "enemies"], [c(D.Rooms), "room layouts"],
+	const tiles = [[c(D.Engines), "powers"], [c(D.Relics), "relics"], [c(D.Enemies), "enemies"], [c(D.Rooms), "room layouts"],
 		[c(D.Events), "events"], [D.Ascension.Default.length, "ascension levels"]];
 	const go = PAGES.slice(1).map(([id, name]) => `<a href="#/${id}"><b>${name}</b><p>${esc(BLURBS[id])}</p></a>`).join("");
 	return `<section class="hero"><h1>Ascend<span>.</span></h1><p class="blurb">${esc(BLURBS.home)}</p>
@@ -139,9 +139,9 @@ function pageEngines() {
 	const colors = Object.fromEntries(D.Build.FAMILIES.map((f) => [f, famColor(f)]));
 	colors.Duo = rarColor("Duo");
 	const list = sortBy(all.filter(engineMatches), (e) => [D.Build.FAMILIES.indexOf(e.Element), SLOT_ORDER.indexOf(e.Slot), e.Title].join("|"));
-	return head("Infusions", BLURBS.engines, `<span class="label">${list.length} of ${all.length}</span>`) +
+	return head("Powers", BLURBS.engines, `<span class="label">${list.length} of ${all.length}</span>`) +
 		`<div class="filters">${chips("family", fams, colors)}<span class="gap"></span>${chips("slot", ["All", ...SLOT_ORDER])}
-		<input class="search" placeholder="Search infusions" value="${esc(View.q)}"></div>
+		<input class="search" placeholder="Search powers" value="${esc(View.q)}"></div>
 		<div class="grid">${list.map(engineCard).join("") || '<p class="blurb">Nothing matches</p>'}</div>`;
 }
 const SKIP_KEYS = new Set(["Name", "Title", "Text", "Stats", "Slot", "Element", "Families", "Effect", "Quiet", "Versus", "Trigger", "Rider", "Requires", "Explosion", "At", "Split", "Fling"]);
@@ -374,10 +374,10 @@ function pageSystems() {
 		`<h2>Spirit <small>the bar above health</small></h2>
 		<div class="tiles">${[[e.MAX, "max spirit"], [e.REGEN + "/s", "fills on its own"], [pct(e.PER_DAMAGE), "of any damage you deal"], [D.Build.THROW_ETHER, "a grenade"], [gun().Special.Ether, "a slug"], [round(fill, 1) + "/s", "AK firing nonstop"]]
 			.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-		<p class="blurb" style="margin-top:12px">Full at the start of every fight room, gun damage and infusion damage both fill it</p>
+		<p class="blurb" style="margin-top:12px">Full at the start of every fight room, gun damage and power damage both fill it</p>
 		<h2>Keywords</h2>${table(["Keyword", "Means"], kw)}
-		<h2>Rarities <small>infusions roll one, relics have one</small></h2>${table(["Rarity", "Infusion chance", "Relic chance", "Infusion numbers", "Shop price"], rarRows, [1, 2, 3, 4])}
-		<h2>Infusion levels</h2><p class="blurb">Each level adds ${pct(D.Build.LEVEL_STEP)} of the base number, so level 5 is x${round(1 + D.Build.LEVEL_STEP * 4, 1)}</p>
+		<h2>Rarities <small>powers roll one, relics have one</small></h2>${table(["Rarity", "Power chance", "Relic chance", "Power numbers", "Shop price"], rarRows, [1, 2, 3, 4])}
+		<h2>Power levels</h2><p class="blurb">Each level adds ${pct(D.Build.LEVEL_STEP)} of the base number, so level 5 is x${round(1 + D.Build.LEVEL_STEP * 4, 1)}</p>
 		<h2>Scaling by floor <small>enemy health and damage</small></h2>${table(["Floor", "HP solo", "HP duo", "HP 4 players", "Damage", "Brute chance", "Affix chance"], floorRows, [0, 1, 2, 3, 4, 5, 6])}`;
 }
 
@@ -386,7 +386,7 @@ function pageSystems() {
 let R = { Runs: [] };
 const RESULT_COLORS = { Won: "#8fd16a", Lost: "#e8655a", Abandoned: "#9aa1aa" };
 const SOURCE_COLORS = { Gun: "#66c0f4", Special: "#c79bff", Burning: "#ff8a3d", Other: "#6b7280" };
-const PICK_KINDS = [["Engine", "Infusions"], ["Relic", "Relics"], ["Hammer", "Hammer mods"], ["Event", "Deals"]];
+const PICK_KINDS = [["Engine", "Powers"], ["Relic", "Relics"], ["Hammer", "Hammer mods"], ["Event", "Deals"]];
 const clock = (s) => (s == null ? "?" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 const when = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; return o; };
