@@ -328,9 +328,17 @@ function pageRooms() {
 	const slots = shop ? shop.Slots.map((s) => Object.keys(s)[0]) : [];
 	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.Price]);
 	const acts = scaling().Acts;
+	const encs = sortBy(Object.values(D.Encounters || {}), (e) => e.FromFloor);
+	const encTotal = sum(encs.map((e) => e.Weight)) || 1;
+	const encRows = encs.map((e) => {
+		const t = e.Tough;
+		const what = [e.Count && `x${e.Count} enemies`, e.Health && `x${e.Health} health`, e.Least && `at least ${e.Least}`, e.Waves && `${e.Waves} waves at most`, e.MaxAlive && `${e.MaxAlive} more alive at once`, t && (t.Chance >= 1 ? "every enemy Greater" : t.Limit === 0 ? "no Greater enemies" : ""), e.Money && `x${e.Money} money each`].filter(Boolean).join(", ") || "the floor as it comes";
+		return [`<b>${esc(e.Name)}</b>`, meter(e.Weight / encTotal), pct(e.Weight / encTotal), e.FromFloor, esc((e.Kinds || []).join(", ")), esc(what)];
+	});
 	const layouts = Object.entries(D.Rooms).map(([n, r]) => `<article class="card" style="cursor:default"><h3>${esc(n)}</h3><div class="foot-row">${(r.Kinds || []).map((k) => stat("", k)).join("")}${(r.Bosses || []).map((b) => stat("Boss", titleOf(b))).join("")}</div></article>`).join("");
 	return head("Rooms", BLURBS.rooms, `<span class="label">${acts.Count} acts of ${acts.Rooms} rooms, a boss at the end of each</span>`) +
 		`<h2>Room kinds <small>chance among the rolled ones</small></h2>${table(["Kind", "", "Chance", "From floor", "Reward", "Also"], kindRows, [2, 3])}
+		${encRows.length ? `<h2>Encounters <small>what kind of fight a room is, rolled as it begins</small></h2>${table(["Encounter", "", "Chance", "From floor", "Rooms", "What changes"], encRows, [2, 3])}` : ""}
 		${myst ? `<h2>Mystery rooms <small>what they turn into</small></h2>${table(["Becomes", "", "Chance"], Object.entries(myst).map(([k, v]) => [esc(k), meter(v / mystTotal), pct(v / mystTotal)]), [2])}` : ""}
 		<h2>Shop <small>${esc(slots.join(", "))}</small></h2>${table(["Item", "What", "Price"], items, [2])}
 		<h2>Events</h2><div class="grid">${events}</div>

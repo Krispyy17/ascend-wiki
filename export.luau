@@ -105,6 +105,7 @@ local Data = {
 	Statuses = Folder("EnemyService", "StatusConfigs"),
 	Weapons = Folder("WeaponService", "WeaponConfigs"),
 	Kinds = Folder("RoomService", "KindConfigs"),
+	Encounters = Folder("RoomService", "EncounterConfigs"),
 	Rewards = Folder("RoomService", "RewardConfigs"),
 	Scaling = Folder("RoomService", "ScalingConfigs"),
 	Items = Folder("ShopService", "ItemConfigs"),
