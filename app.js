@@ -158,6 +158,7 @@ function drawerEngine(e) {
 		["Goes off", e.Trigger ? esc(`When you ${e.Trigger === "Kill" ? "kill an enemy" : "freeze an enemy"}`) : e.Rider ? esc(`With every ${e.Rider} you deal`) : e.At ? esc(e.At === "Start" ? "As the dash starts" : "Where the dash ends") : null],
 		["Needs", e.Requires ? rich(`{${e.Requires}}`) + " target" : null],
 		["Versus", e.Versus ? rich(`x${e.VersusScale} on {${e.Versus.Status}} with ${e.Versus.On}`) : null],
+		["Against", e.AgainstStatus ? rich(`Everything you deal hits {${e.AgainstStatus}} enemies harder (by level below)`) : null],
 		["Bomblets", e.Split ? esc(`${e.Splits} that fly ${e.Fling.Min} to ${e.Fling.Max} studs, ${e.Split.Damage} damage in ${e.Split.Radius} studs`) : null],
 	];
 	return `<div class="lead">${engineIcons(e, 48)}<div><h1>${esc(e.Title)}</h1><span class="label">${esc(e.Name)}</span></div></div>
