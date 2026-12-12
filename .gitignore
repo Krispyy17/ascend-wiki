@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+# Open Cloud keys never live here (tools/runs.py reads ~/.ascend/runlogs.key), but just in case
+*.key
+.env

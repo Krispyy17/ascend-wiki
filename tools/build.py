@@ -9,6 +9,8 @@ import urllib.request
 import numpy as np
 from PIL import Image, ImageDraw
 
+from runs import fetch_runs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "game.json")
 ICONS = os.path.join(ROOT, "img", "icons")
@@ -136,6 +138,7 @@ def main():
 	for name, variant in data.get("Variants", {}).items():
 		render({"Paint": variant.get("Look")}, body, os.path.join(ENEMIES, "Variant_" + name + ".png"))
 	print("built", len(data["Enemies"]), "portraits,", len(os.listdir(ICONS)), "icons")
+	fetch_runs()
 
 
 if __name__ == "__main__":

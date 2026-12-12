@@ -5,7 +5,7 @@ A static reference site for Ascend. Every page is drawn from `data/game.json`, w
 ## Updating
 
 1. In Studio, run the contents of `export.luau` through the MCP `execute_luau` tool and save the returned JSON as `data/game.json`.
-2. `python tools/build.py`: downloads any new icons and redraws the enemy portraits.
+2. `python tools/build.py`: downloads any new icons, redraws the enemy portraits and copies new run logs (below).
 3. Commit and push. GitHub Pages serves the main branch root.
 
 ## Layout
@@ -14,7 +14,9 @@ A static reference site for Ascend. Every page is drawn from `data/game.json`, w
 |---|---|
 | `export.luau` | Studio exporter: requires every config fresh and serializes it |
 | `data/game.json` | The export |
-| `tools/build.py` | Icons and enemy portraits |
+| `tools/build.py` | Icons, enemy portraits, then `tools/runs.py` |
+| `tools/runs.py` | Copies the game's run logs into `data/runs.json` |
+| `data/runs.json` | Every run copied so far (the Runs page) |
 | `img/icons_local` | Icons drawn locally that win over Roblox's copy |
 | `app.js` | Pages, filters and detail drawers |
 | `style.css` | Look |
@@ -22,3 +24,15 @@ A static reference site for Ascend. Every page is drawn from `data/game.json`, w
 New content shows up by itself. A new page is one function in `app.js` plus an entry in `PAGES` and `RENDER`.
 
 Preview locally with `python -m http.server` in this folder.
+
+## Run logs
+
+The game saves one entry per run in the data store `RunLogs` (RunLogService). `tools/runs.py` copies new ones into `data/runs.json` through Open Cloud, keeping the ones it already has.
+
+It needs a read-only Open Cloud API key, kept outside this folder:
+
+1. Creator Dashboard, Open Cloud, API Keys, Create API Key.
+2. Access permissions: add the Data Stores API, pick the Ascend experience, and give it only `universe-datastores.objects:list` and `universe-datastores.objects:read`.
+3. Save the key to `%USERPROFILE%\.ascend\runlogs.key` (or set `ASCEND_RUNLOGS_KEY`). Never put it in this folder or commit it.
+
+Runs played in Studio are kept but hidden behind the Studio filter on the page.

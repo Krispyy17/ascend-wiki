@@ -6,14 +6,15 @@ const BLURBS = {
 	engines: "Hades style boons, one per slot plus as many passives as you find",
 	relics: "Small stacking upgrades from elites, treasure and shops",
 	enemies: "What spawns, when it starts showing up and how long it takes to drop",
-	boss: "The act boss, its phases and every attack it throws",
+	boss: "The three act bosses, their phases and every attack they throw",
 	rooms: "Room kinds, how often they roll and what they hand out",
-	weapon: "The AK, its heavy slug, the grenade and the boss fire modes",
+	weapon: "The AK, its heavy slug, the grenade and the Hammer upgrades",
 	systems: "Ether, keywords, rarities and how enemies scale with floors",
+	runs: "Every run played, how it went and what got picked",
 };
 const PAGES = [
-	["", "Overview"], ["engines", "Engines"], ["relics", "Relics"], ["enemies", "Enemies"], ["boss", "Boss"],
-	["rooms", "Rooms"], ["weapon", "Weapon"], ["systems", "Systems"],
+	["", "Overview"], ["engines", "Engines"], ["relics", "Relics"], ["enemies", "Enemies"], ["boss", "Bosses"],
+	["rooms", "Rooms"], ["weapon", "Weapon"], ["systems", "Systems"], ["runs", "Runs"],
 ];
 const SLOT_ORDER = ["Shot", "Special", "Throw", "Dash", "Passive"];
 const FLOORS = [1, 3, 5, 10, 15, 20, 27];
@@ -22,7 +23,7 @@ const SNOW = '<svg viewBox="-50 -50 100 100"><g stroke="currentColor" stroke-wid
 	'<line y1="-44" y2="44"/><line y1="-44" y2="44" transform="rotate(60)"/><line y1="-44" y2="44" transform="rotate(120)"/></g></svg>';
 
 let D = null;
-const View = { family: "All", slot: "All", rarity: "All", q: "", tier: "Common" };
+const View = { family: "All", slot: "All", rarity: "All", q: "", tier: "Common", source: "Live", version: "All" };
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -98,6 +99,8 @@ function statValue(cfg, st, level, tier, bare) {
 	return st.Share ? "+" + pct(v) : round(v) + (bare ? "" : st.Suffix || "");
 }
 const rosterOf = (name) => scaling().Roster.find((r) => r.Enemy === name);
+const nameOf = (e) => e.Title || e.Name;
+const relicOrder = () => [...D.Build.RARITY_ORDER, "Cursed"];
 
 // overview ---------------------------------------------------------------------------------------------------------
 function pageHome() {
@@ -178,16 +181,17 @@ function relicPairs(r) {
 	return out;
 }
 function pageRelics() {
-	const all = sortBy(Object.values(D.Relics), (r) => D.Build.RARITY_ORDER.indexOf(r.Rarity) + r.Title);
+	const all = sortBy(Object.values(D.Relics), (r) => relicOrder().indexOf(r.Rarity) + r.Title);
 	const list = all.filter((r) => View.rarity === "All" || r.Rarity === View.rarity)
 		.filter((r) => !View.q || (r.Title + r.Text).toLowerCase().includes(View.q.toLowerCase()));
-	const colors = Object.fromEntries(D.Build.RARITY_ORDER.map((r) => [r, rarColor(r)]));
+	const tiers = relicOrder().filter((t) => all.some((r) => r.Rarity === t));
+	const colors = Object.fromEntries(tiers.map((r) => [r, rarColor(r)]));
 	const cards = list.map((r) => `<article class="card" style="--c:${rarColor(r.Rarity)}">
 		<div class="top"><span class="ico" style="--c:${rarColor(r.Rarity)};-webkit-mask:none;mask:none;width:14px;height:14px;transform:rotate(45deg);border-radius:2px"></span>
 		<div><h3>${esc(r.Title)}</h3><div class="sub">${esc(r.Rarity)}, ${(D.Build.RARITIES[r.Rarity] || {}).Price} in shops</div></div></div>
 		<p>${rich(r.Text)}</p><div class="foot-row">${relicPairs(r).map(([k, v]) => stat(k, v)).join("")}</div></article>`).join("");
 	return head("Relics", BLURBS.relics, `<span class="label">${list.length} of ${all.length}</span>`) +
-		`<div class="filters">${chips("rarity", ["All", ...D.Build.RARITY_ORDER], colors)}<input class="search" placeholder="Search relics" value="${esc(View.q)}"></div>
+		`<div class="filters">${chips("rarity", ["All", ...tiers], colors)}<input class="search" placeholder="Search relics" value="${esc(View.q)}"></div>
 		<div class="grid">${cards}</div>`;
 }
 
@@ -206,8 +210,8 @@ function enemyCard(e) {
 	const r = rosterOf(e.Name);
 	const k = killTime(e.Health, gun().Stats);
 	return `<article class="card enemy" data-open="enemy:${e.Name}">
-		<div class="portrait"><img src="img/enemies/${e.Name}.png" alt="${esc(e.Name)}" loading="lazy"></div>
-		<div class="top"><div><h3>${esc(e.Name)}</h3><div class="sub">${r ? `From floor ${r.FromFloor}, weight ${r.Weight}` : "Boss only"}</div></div></div>
+		<div class="portrait"><img src="img/enemies/${e.Name}.png" alt="${esc(nameOf(e))}" loading="lazy"></div>
+		<div class="top"><div><h3>${esc(nameOf(e))}</h3><div class="sub">${r ? `From floor ${r.FromFloor}, weight ${r.Weight}` : "Boss only"}</div></div></div>
 		<p>${attackLine(e).map(esc).join(", ")}</p>
 		<div class="foot-row">${stat("Health", e.Health)}${stat("Speed", e.WalkSpeed)}${stat("Money", e.Money)}${stat("AK", `${k.shots} hits, ${round(k.time)}s`)}</div></article>`;
 }
@@ -216,7 +220,7 @@ function pageEnemies() {
 	const t = scaling().Tough;
 	const variants = Object.values(D.Variants).map((v) => `<article class="card enemy">
 		<div class="portrait"><img src="img/enemies/Variant_${v.Name}.png" alt="${esc(v.Name)}"></div>
-		<div class="top"><div><h3>${esc(v.Name)}</h3><div class="sub">Tough variant from floor ${t.FromFloor}</div></div></div>
+		<div class="top"><div><h3>${esc(nameOf(v))}</h3><div class="sub">Tough variant from floor ${t.FromFloor}</div></div></div>
 		<p>${esc(`Any enemy can roll it, ${pct(t.Chance)} chance plus ${pct(t.ChancePerFloor)} a floor, up to ${pct(t.MaxChance)}`)}</p>
 		<div class="foot-row">${stat("Health", "x" + v.Health)}${stat("Damage", "x" + v.Damage)}${stat("Speed", "x" + v.Speed)}${stat("Size", "x" + v.Size)}${stat("Money", "+" + v.Money)}</div></article>`).join("");
 	const a = scaling().Affix;
@@ -224,7 +228,7 @@ function pageEnemies() {
 		const what = x.Split ? `Splits into ${x.Split.Count} at ${pct(x.Split.Health)} health each` : x.Shield ? `A shield worth ${pct(x.Shield.Share)} of its health, back at ${x.Shield.Regen} a second` : x.Burn ? `Hits set you burning, ${x.Burn.Dps} a second for ${x.Burn.Time}s` : "";
 		return `<article class="card" style="--c:${x.Look.Tint}"><div class="top"><span class="ico" style="--c:${x.Look.Tint};-webkit-mask:none;mask:none;width:14px;height:14px;border-radius:50%"></span>
 			<div><h3>${esc(x.Name)}</h3><div class="sub">Elite affix</div></div></div><p>${esc(what)}</p>
-			<div class="foot-row">${x.Health ? stat("Health", "x" + x.Health) : ""}${stat("Money", "+" + x.Money)}</div></article>`;
+			<div class="foot-row">${x.Health ? stat("Health", "x" + x.Health) : ""}${stat("Money", "+" + x.Money)}${x.RelicDrop ? stat("Relic drop", pct(x.RelicDrop)) : ""}</div></article>`;
 	}).join("");
 	return head("Enemies", BLURBS.enemies) + `<div class="grid">${list.map(enemyCard).join("")}</div>
 		<h2>Variants <small>tough versions of any enemy</small></h2><div class="grid">${variants}</div>
@@ -240,7 +244,7 @@ function drawerEnemy(e) {
 	const facts = [["Health", e.Health], ["Speed", e.WalkSpeed + " studs/s"], ["Money", e.Money], ["Weak spot", Object.keys(e.WeakParts || {}).join(", ")],
 		["Keeps", e.Keep ? `${e.Keep.Min} to ${e.Keep.Max} studs away` : null], ["Spawns", r ? `From floor ${r.FromFloor}, weight ${r.Weight}` : "Boss only"],
 		["Arrives", `${e.Rise.Mark.Time}s after its mark shows`]];
-	return `<div class="lead"><img src="img/enemies/${e.Name}.png" alt="" style="height:90px"><div><h1>${esc(e.Name)}</h1></div></div>
+	return `<div class="lead"><img src="img/enemies/${e.Name}.png" alt="" style="height:90px"><div><h1>${esc(nameOf(e))}</h1></div></div>
 		<p class="text">${attackLine(e).map(esc).join(", ")}</p>${rows(facts.map(([k, v]) => [k, v == null ? null : esc(v)]))}
 		<h2>By floor <small>AK body shots, solo</small></h2>${table(["Floor", "Solo HP", "Duo HP", "Hits", "Time", "Hits you"], body, [0, 1, 2, 3, 4, 5])}
 		${e.Shot ? `<h2>Shot</h2>${rows(detailPairs(e.Shot))}` : ""}${e.Bomb ? `<h2>Bomb</h2>${rows(detailPairs(e.Bomb))}` : ""}
@@ -248,28 +252,64 @@ function drawerEnemy(e) {
 }
 
 // boss -------------------------------------------------------------------------------------------------------------
+const ringCounts = (m) => m.Rings.map((r) => r.Count).join(", ").replace(/, (\d+)$/, " and $1");
 const MOVES = {
 	Volley: (m) => `${m.Shots} fans of ${m.Count} shots across ${m.Arc} degrees`,
 	Rush: (m) => `${m.Count} charges at ${m.Speed} studs/s, ${m.Damage} each`,
+	Call: (m) => `Calls ${m.Count} ${titleOf(m.Enemy)}s, never more than ${m.Most} up`,
+	Lob: (m, w) => `A boulder at every player plus ${m.Extra} more within ${m.Scatter} studs, ${w.Bomb.Damage} each`,
+	Fissure: (m) => `Cracks the ground in a line of ${m.Count} toward you, ${m.Damage} each`,
+	Fan: (m) => `${m.Lines} fissures across ${m.Arc} degrees, ${m.Damage} each`,
+	Sweep: (m) => `Slams a ${m.Arc} degree arc in front, rings of ${ringCounts(m)}, ${m.Damage} each`,
+	Rockfall: (m) => `${m.Count} rocks fall around players within ${m.Spread} studs, ${m.Damage} each`,
 	Wave: (m) => `${m.Count} ground waves ${m.Height} studs tall out to ${m.Distance}, ${m.Damage} each, jump them`,
-	Quake: (m) => `Bombs in rings of ${m.Rings.map((r) => r.Count).join(", ")} out to ${m.Rings[m.Rings.length - 1].Distance} studs, then ${m.Follow} on you`,
-	Call: (m) => `Calls ${m.Count} ${m.Enemy}s, never more than ${m.Most} up`,
-	Stomp: (m) => `Stomps anyone within ${m.Trigger} studs, ${m.Damage} in ${m.Radius}`,
+	Quake: (m, w) => `${m.Damage ? "Craters" : "Bombs"} in rings of ${ringCounts(m)} out to ${m.Rings[m.Rings.length - 1].Distance} studs, ${m.Damage || w.Bomb.Damage} each${m.Follow ? `, then ${m.Follow} on you` : ""}`,
+	Burst: (m, w) => `${m.Shots} quick shots, ${w.Shot.Damage} each`,
+	Dash: (m) => `${m.Repeat} dashes at ${m.Speed} studs/s, ${m.Damage} each`,
+	Trail: (m) => `${m.Repeat} dashes that drop mines behind it, ${m.Mine.Damage} each`,
+	Leap: (m) => `Leaps ${m.Height} studs up and lands on you, ${m.Damage} damage`,
+	Barrage: (m) => `${m.Count} grenades across ${m.Arc} degrees, ${m.Damage} each`,
+	Vault: (m) => `Kicks off a wall into a leap, ${m.Damage} where it lands`,
+	Stomp: (m) => `Stomps anyone within ${m.Trigger} studs, ${m.Damage} damage`,
 };
-function pageBoss() {
-	const w = Object.values(D.Enemies).find((e) => e.Boss);
-	if (!w) return head("Boss", "No boss in the export");
+const actBosses = () => scaling().Acts.Bosses || [];
+function bossList() {
+	const order = (e) => { const i = actBosses().findIndex((l) => l.includes(e.Name)); return i < 0 ? 99 : i; };
+	return sortBy(Object.values(D.Enemies).filter((e) => e.Boss), order);
+}
+const actOf = (name) => actBosses().findIndex((l) => l.includes(name)) + 1;
+const arenaOf = (name) => Object.entries(D.Rooms).filter(([, r]) => (r.Bosses || []).includes(name)).map(([n]) => n).join(", ");
+function bossFacts(w) {
 	const b = w.Boss;
+	const enraged = b.Enraged && `${b.Enraged.Below ? `Below ${pct(b.Enraged.Below)} health` : "Once every plate is gone"}, moves come ${pct(1 - b.Enraged.Pace)} faster`;
+	const stun = b.Stun && `A charge into a wall stuns it ${b.Stun.Time}s, taking x${b.Stun.Scale} damage${b.VaultFrom ? `; from phase ${b.VaultFrom} it kicks off the wall into a leap instead` : ""}`;
+	const dodge = b.Dodge && `Losing ${pct(b.Dodge.Share)} of its health within ${b.Dodge.Window}s makes it sidestep, once every ${b.Dodge.Cooldown}s`;
+	const armor = w.Armor && `While any plate is on, its body takes x${w.Armor.Body}; a gun hit on a plate deals x${w.Armor.Plate} and wears that plate down`;
+	return [["Enraged", enraged], ["Wall stun", stun], ["Dodge", dodge], ["Armor", armor], ["Between moves", b.Gap + "s"]].map(([k, v]) => [k, v ? esc(v) : null]);
+}
+function plateTable(w) {
+	if (!w.Plates) return "";
+	const p = w.Boss.Plate;
+	const body = w.Plates.map((x) => [`<b>${esc(x.Name)}</b>`, esc(x.On), round(w.Health * p.Share, 0), esc(x.Unlocks)]);
+	return `<h2>Plates <small>${esc(`breaking one staggers it ${p.Stagger}s taking x${p.Scale}, and adds an attack`)}</small></h2>${table(["Plate", "On", "Health", "Adds"], body, [2])}`;
+}
+function bossSection(w) {
+	const b = w.Boss, act = actOf(w.Name), k = killTime(w.Health, gun().Stats);
 	const phases = b.Phases.map((p, i) => `<div class="phase"><b>Phase ${i + 1}</b> <span class="label">${p.Below >= 1 ? "from the start" : `below ${pct(p.Below)} health`}${p.Chain ? ", chained" : ""}</span>
 		<div class="pattern">${p.Pattern.map((m) => `<span>${esc(m)}</span>`).join("")}</div></div>`).join("");
-	const moves = Object.entries(MOVES).filter(([k]) => b[k]).map(([k, f]) => [`<b>${k}</b>`, esc(f(b[k])), round(b[k].Windup, 2) + "s", round(b[k].Recover, 2) + "s"]);
-	const k = killTime(w.Health, gun().Stats);
-	return head(b.Title || w.Name, BLURBS.boss) + `<div class="grid" style="grid-template-columns:minmax(240px,320px) 1fr;align-items:start">
+	const moves = Object.entries(MOVES).filter(([n]) => b[n]).map(([n, f]) => [`<b>${n}</b>`, esc(f(b[n], w)), round(b[n].Windup, 2) + "s", round(b[n].Recover, 2) + "s"]);
+	const facts = [["Health", w.Health], ["Size", "x" + w.Size], ["Speed", w.WalkSpeed + " studs/s"], ["Money", w.Money], ["Arena", arenaOf(w.Name)], ["AK alone", `${k.shots} hits, ${round(k.time, 0)}s`]];
+	return `<h2 class="boss-name">${esc(b.Title || nameOf(w))} <small>${act ? `act ${act}` : "not in an act"}</small></h2>
+		<div class="grid" style="grid-template-columns:minmax(240px,320px) 1fr;align-items:start">
 		<article class="card enemy" style="cursor:default"><div class="portrait" style="height:220px"><img src="img/enemies/${w.Name}.png" alt="" style="height:210px"></div>
-		${rows([["Health", w.Health], ["Size", "x" + w.Size], ["Money", w.Money], ["AK alone", `${k.shots} hits, ${round(k.time, 0)}s`]].map(([a, v]) => [a, esc(v)]))}</article>
-		<div><div class="phases">${phases}</div>
-		${rows([["Enraged", esc(`Below ${pct(b.Enraged.Below)}, moves come ${pct(1 - b.Enraged.Pace)} faster`)], ["Wall stun", esc(`Rushing into a wall stuns it ${b.Stun.Time}s, taking x${b.Stun.Scale} damage`)], ["Between moves", esc(b.Gap + "s")]])}</div></div>
-		<h2>Moves</h2>${table(["Move", "What it does", "Wind up", "Recover"], moves, [2, 3])}`;
+		${rows(facts.map(([a, v]) => [a, v ? esc(v) : null]))}</article>
+		<div><div class="phases">${phases}</div>${rows(bossFacts(w))}</div></div>
+		${plateTable(w)}<h2>Moves <small>${esc(b.Title || nameOf(w))}</small></h2>${table(["Move", "What it does", "Wind up", "Recover"], moves, [2, 3])}`;
+}
+function pageBoss() {
+	const list = bossList();
+	if (!list.length) return head("Bosses", "No boss in the export");
+	return head("Bosses", BLURBS.boss) + list.map(bossSection).join("");
 }
 
 // rooms ------------------------------------------------------------------------------------------------------------
@@ -277,18 +317,18 @@ function pageRooms() {
 	const kinds = sortBy(Object.values(D.Kinds), (k) => -k.Weight);
 	const total = sum(kinds.map((k) => k.Weight));
 	const kindRows = kinds.map((k) => {
-		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Repeat === false && "never twice in a row"].filter(Boolean).join(", ");
+		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Repeat === false && "never twice in a row", k.Chests && `chests ${pct(k.Chests.Chance)}, up to ${k.Chests.Most}`, k.RewardMix && `relic pick of ${k.RewardMix.join(", ")}`].filter(Boolean).join(", ");
 		return [`<b style="color:${k.Color || "inherit"}">${esc(k.Title)}</b>`, k.Weight ? meter(k.Weight / total, k.Color) : '<span class="label">fixed</span>', k.Weight ? pct(k.Weight / total) : "", k.FromFloor, esc(k.Reward || ""), esc(extra)];
 	});
 	const myst = D.Kinds.Mystery && D.Kinds.Mystery.Becomes;
 	const mystTotal = myst ? sum(Object.values(myst)) : 1;
 	const events = Object.values(D.Events).map((ev) => `<article class="card" style="cursor:default"><h3>${esc(ev.Name)}</h3>
-		${ev.Deals.map((d) => `<p><b style="color:var(--text)">${esc(d.Title)}</b>, ${esc(d.Text)}</p>`).join("")}</article>`).join("");
+		${ev.Deals.map((d) => `<p>${d.Tier ? `<span class="label">tier ${d.Tier}</span> ` : ""}<b style="color:var(--text)">${esc(d.Title)}</b>, ${esc(d.Text)}</p>`).join("")}</article>`).join("");
 	const shop = Object.values(D.Shops)[0];
 	const slots = shop ? shop.Slots.map((s) => Object.keys(s)[0]) : [];
-	const items = Object.values(D.Items).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.Price]);
+	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.Price]);
 	const acts = scaling().Acts;
-	const layouts = Object.entries(D.Rooms).map(([n, r]) => `<article class="card" style="cursor:default"><h3>${esc(n)}</h3><div class="foot-row">${(r.Kinds || []).map((k) => stat("", k)).join("")}</div></article>`).join("");
+	const layouts = Object.entries(D.Rooms).map(([n, r]) => `<article class="card" style="cursor:default"><h3>${esc(n)}</h3><div class="foot-row">${(r.Kinds || []).map((k) => stat("", k)).join("")}${(r.Bosses || []).map((b) => stat("Boss", titleOf(b))).join("")}</div></article>`).join("");
 	return head("Rooms", BLURBS.rooms, `<span class="label">${acts.Count} acts of ${acts.Rooms} rooms, a boss at the end of each</span>`) +
 		`<h2>Room kinds <small>chance among the rolled ones</small></h2>${table(["Kind", "", "Chance", "From floor", "Reward", "Also"], kindRows, [2, 3])}
 		${myst ? `<h2>Mystery rooms <small>what they turn into</small></h2>${table(["Becomes", "", "Chance"], Object.entries(myst).map(([k, v]) => [esc(k), meter(v / mystTotal), pct(v / mystTotal)]), [2])}` : ""}
@@ -301,7 +341,8 @@ function pageRooms() {
 // weapon -----------------------------------------------------------------------------------------------------------
 function pageWeapon() {
 	const w = gun(), s = w.Stats, g = gunNumbers(s), sp = w.Special, gr = D.Throws.Grenade;
-	const modes = [["Default", s], ...Object.values(D.FireModes).map((m) => [m.Title, applyMods(s, m.Weapon)])].map(([n, st]) => {
+	const hammer = Object.values(D.Hammer || {});
+	const modes = [["Default", s], ...hammer.filter((m) => m.Group === "FireMode").map((m) => [m.Title, applyMods(s, m.Weapon)])].map(([n, st]) => {
 		const x = gunNumbers(st);
 		return [`<b>${esc(n)}</b>`, round(st.Damage), st.Pellets || 1, round(st.FireRate, 0), st.MagazineSize, round(x.burst, 0), round(x.sustained, 0)];
 	});
@@ -313,7 +354,8 @@ function pageWeapon() {
 			<div class="foot-row">${stat("Damage", s.Damage * sp.DamageScale)}${stat("Through", sp.Pierce)}${stat("Knock", sp.Knock)}${stat("Ether", sp.Ether)}${stat("Gap", sp.Gap + "s")}${stat("Gun back", sp.Recovery + "s")}</div></article>
 		<article class="card" style="cursor:default"><h3>${esc(gr.Title)} <span class="label">Q</span></h3><p>${rich(gr.Text)}</p>
 			<div class="foot-row">${stat("Damage", gr.Damage)}${stat("Edge", pct(gr.Edge))}${stat("Radius", gr.Radius)}${stat("Ether", D.Build.THROW_ETHER)}${stat("Gap", D.Build.THROW_GAP + "s")}</div></article></div>
-		<h2>Fire modes <small>one is picked after each boss</small></h2>${table(["Mode", "Damage", "Pellets", "Rate", "Mag", "DPS", "With reloads"], modes, [1, 2, 3, 4, 5, 6])}`;
+		<h2>Hammer <small>upgrades for the gun from Hammer rooms</small></h2>${table(["Upgrade", "What it does"], sortBy(hammer.filter((m) => m.Group !== "FireMode"), (m) => m.Title).map((m) => [`<b>${esc(m.Title)}</b>`, rich(m.Text)]))}
+		<h2>Fire modes <small>Hammer upgrades that change how the gun fires</small></h2>${table(["Mode", "Damage", "Pellets", "Rate", "Mag", "DPS", "With reloads"], modes, [1, 2, 3, 4, 5, 6])}`;
 }
 
 // systems ----------------------------------------------------------------------------------------------------------
@@ -321,9 +363,9 @@ function pageSystems() {
 	const e = D.Ether, g = gunNumbers(gun().Stats);
 	const fill = g.sustained * e.PER_DAMAGE + e.REGEN;
 	const kw = Object.values(D.Keywords).map((k) => [`<b style="color:${k.Color}">${esc(k.Name)}</b>`, esc(k.Text)]);
-	const rar = D.Build.RARITY_ORDER.map((r) => D.Build.RARITIES[r]);
-	const rarTotal = sum(rar.map((r) => r.Weight));
-	const rarRows = D.Build.RARITY_ORDER.map((r) => { const x = D.Build.RARITIES[r]; return [`<b style="color:${x.Color}">${r}</b>`, pct(x.Weight / rarTotal), "x" + x.Scale, x.Price]; });
+	const rar = relicOrder().map((r) => D.Build.RARITIES[r] || {});
+	const rarTotal = sum(rar.map((r) => r.Weight || 0)) || 1, relicTotal = sum(rar.map((r) => r.RelicWeight || 0)) || 1;
+	const rarRows = relicOrder().map((r) => { const x = D.Build.RARITIES[r] || {}; return [`<b style="color:${x.Color}">${r}</b>`, pct((x.Weight || 0) / rarTotal), pct((x.RelicWeight || 0) / relicTotal), "x" + x.Scale, x.Price]; });
 	const sc = scaling();
 	const floorRows = FLOORS.map((f) => [f, "x" + round(healthScale(f, 1), 2), "x" + round(healthScale(f, 2), 2), "x" + round(healthScale(f, 4), 2), "x" + round(damageScale(f), 2),
 		f >= sc.Tough.FromFloor ? pct(Math.min(sc.Tough.Chance + sc.Tough.ChancePerFloor * (f - sc.Tough.FromFloor), sc.Tough.MaxChance)) : "0%",
@@ -334,14 +376,133 @@ function pageSystems() {
 			.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
 		<p class="blurb" style="margin-top:12px">Full at the start of every fight room, gun damage and engine damage both fill it</p>
 		<h2>Keywords</h2>${table(["Keyword", "Means"], kw)}
-		<h2>Rarities <small>engines roll one, relics have one</small></h2>${table(["Rarity", "Chance", "Engine numbers", "Shop price"], rarRows, [1, 2, 3])}
+		<h2>Rarities <small>engines roll one, relics have one</small></h2>${table(["Rarity", "Engine chance", "Relic chance", "Engine numbers", "Shop price"], rarRows, [1, 2, 3, 4])}
 		<h2>Engine levels</h2><p class="blurb">Each level adds ${pct(D.Build.LEVEL_STEP)} of the base number, so level 5 is x${round(1 + D.Build.LEVEL_STEP * 4, 1)}</p>
 		<h2>Scaling by floor <small>enemy health and damage</small></h2>${table(["Floor", "HP solo", "HP duo", "HP 4 players", "Damage", "Brute chance", "Affix chance"], floorRows, [0, 1, 2, 3, 4, 5, 6])}`;
 }
 
+// runs -------------------------------------------------------------------------------------------------------------
+// data/runs.json is copied from the game's run logs by tools/runs.py; the site works without it.
+let R = { Runs: [] };
+const RESULT_COLORS = { Won: "#8fd16a", Lost: "#e8655a", Abandoned: "#9aa1aa" };
+const SOURCE_COLORS = { Gun: "#66c0f4", Special: "#c79bff", Burning: "#ff8a3d", Other: "#6b7280" };
+const PICK_KINDS = [["Engine", "Engines"], ["Relic", "Relics"], ["Hammer", "Hammer mods"], ["Event", "Deals"]];
+const clock = (s) => (s == null ? "?" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+const when = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; return o; };
+const pairs = (o) => (Array.isArray(o) ? [] : Object.entries(o || {}));
+const resultTag = (r) => `<b style="color:${RESULT_COLORS[r] || "inherit"}">${esc(r || "?")}</b>`;
+function titleOf(name) {
+	const [ev, choice] = String(name).split(":");
+	if (choice) return deep(D.Events, `${ev}.Deals.${choice - 1}.Title`) || name;
+	for (const set of [D.Engines, D.Relics, D.Hammer, D.Enemies]) if (set && set[name] && set[name].Title) return set[name].Title;
+	return name;
+}
+const sourceColor = (s) => SOURCE_COLORS[s] || (D.Engines[s] ? famColor(D.Engines[s].Element) : "#9aa1aa");
+
+function runsShown() {
+	return R.Runs.filter((r) => (View.source === "All" || (View.source === "Studio") === !!r.Studio) &&
+		(View.version === "All" || String(r.Version) === View.version));
+}
+function tallyPicks(t, p, won) {
+	for (const pick of p.Picks || []) {
+		const kind = t.picks[pick.Kind] || (t.picks[pick.Kind] = {});
+		for (const name of pick.Offered || []) (kind[name] || (kind[name] = { offered: 0, taken: 0, wins: 0 })).offered++;
+		const took = kind[pick.Took] || (kind[pick.Took] = { offered: 0, taken: 0, wins: 0 });
+		took.taken++;
+		if (won) took.wins++;
+	}
+}
+function tallyRuns(runs) {
+	const t = { picks: {}, dealt: {}, taken: {}, downs: {}, rooms: {}, ends: {} };
+	for (const run of runs) {
+		if (run.Result === "Lost") bump(t.ends, run.Floor);
+		for (const room of run.Rooms || []) {
+			const k = t.rooms[room.Kind] || (t.rooms[room.Kind] = { n: 0, clear: 0, clearN: 0, taken: 0, downs: 0 });
+			k.n++; k.taken += room.Taken; k.downs += room.Downs;
+			if (room.Cleared != null) { k.clear += room.Cleared; k.clearN++; }
+		}
+		for (const p of run.Players || []) {
+			pairs(p.Dealt).forEach(([s, n]) => bump(t.dealt, s, n));
+			pairs(p.Taken).forEach(([s, n]) => bump(t.taken, s, n));
+			if (p.DownedBy) bump(t.downs, p.DownedBy);
+			tallyPicks(t, p, run.Result === "Won");
+		}
+	}
+	return t;
+}
+function shareRows(map, label) {
+	const total = sum(Object.values(map)) || 1;
+	return sortBy(Object.entries(map), ([, n]) => -n).map(([s, n]) => [`<b>${esc(label ? label(s) : titleOf(s))}</b>`, round(n, 0), pct(n / total), meter(n / total, sourceColor(s))]);
+}
+function pickTable(kind, rows) {
+	const list = sortBy(Object.entries(rows), ([, x]) => -x.taken).map(([name, x]) =>
+		[`<b>${esc(titleOf(name))}</b>`, x.offered, x.taken, x.offered ? pct(x.taken / x.offered) : "-", x.taken ? pct(x.wins / x.taken) : "-"]);
+	return list.length ? table([kind, "Offered", "Taken", "Taken when offered", "Won when taken"], list, [1, 2, 3, 4]) : "";
+}
+function runRow(r) {
+	const names = (r.Players || []).map((p) => esc(p.Name)).join(", ");
+	return `<tr data-open="run:${esc(r.Key)}" style="cursor:pointer"><td>${esc(when(r.Started))}</td><td>${resultTag(r.Result)}</td>` +
+		`<td class="num">${r.Ascension}</td><td>Act ${r.Act}, floor ${r.Floor}</td><td class="num">${clock(r.Seconds)}</td><td>${names}</td>` +
+		`<td class="num">${r.Version}${r.Studio ? " studio" : ""}</td></tr>`;
+}
+function pageRuns() {
+	const versions = [...new Set(R.Runs.map((r) => String(r.Version)))].sort((a, b) => b - a).slice(0, 6);
+	const filters = `<div class="filters">${chips("source", ["Live", "Studio", "All"])}<span class="gap"></span>${chips("version", ["All", ...versions])}</div>`;
+	if (!R.Runs.length) return head("Runs", BLURBS.runs) + `<p class="blurb">No runs copied yet</p>`;
+	const runs = runsShown(), t = tallyRuns(runs);
+	const won = runs.filter((r) => r.Result === "Won").length;
+	const avg = (f) => (runs.length ? sum(runs.map(f)) / runs.length : 0);
+	const tiles = [[runs.length, "runs"], [runs.length ? pct(won / runs.length) : "-", "won"], [round(avg((r) => r.Floor), 1), "floors reached"],
+		[clock(Math.round(avg((r) => r.Seconds || 0))), "a run"]];
+	const rooms = sortBy(Object.entries(t.rooms), ([, k]) => -k.n).map(([kind, k]) =>
+		[`<b>${esc(kind)}</b>`, k.n, k.clearN ? clock(Math.round(k.clear / k.clearN)) : "-", round(k.taken / k.n, 0), round(k.downs / k.n, 2)]);
+	const ends = sortBy(Object.entries(t.ends), ([f]) => +f).map(([f, n]) => [f, n]);
+	const body = runs.slice(0, 200).map(runRow).join("");
+	return head("Runs", BLURBS.runs) + filters +
+		`<div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
+		<h2>Every run <small>newest first, from ${esc(R.Fetched || "?")}</small></h2>
+		<div class="table-wrap"><table><thead><tr><th>Started</th><th>Result</th><th class="num">Ascension</th><th>Reached</th><th class="num">Time</th><th>Players</th><th class="num">Version</th></tr></thead><tbody>${body}</tbody></table></div>
+		<h2>Damage dealt <small>by where it came from</small></h2>${table(["Source", "Damage", "Share", ""], shareRows(t.dealt), [1, 2])}
+		<h2>Damage taken <small>by what hit</small></h2>${table(["From", "Damage", "Share", ""], shareRows(t.taken), [1, 2])}
+		<h2>Last downed by</h2>${table(["Enemy", "Times", "Share", ""], shareRows(t.downs), [1, 2])}
+		${PICK_KINDS.map(([k, label]) => (t.picks[k] ? `<h2>${label} <small>picks</small></h2>${pickTable(label.replace(/s$/, ""), t.picks[k])}` : "")).join("")}
+		<h2>Rooms <small>averages per room</small></h2>${table(["Kind", "Played", "Clear time", "Damage taken", "Downs"], rooms, [1, 2, 3, 4])}
+		${ends.length ? `<h2>Where lost runs end</h2>${table(["Floor", "Runs"], ends, [0, 1])}` : ""}`;
+}
+function buildLines(b) {
+	if (!b) return "<p class=\"blurb\">No build noted</p>";
+	const engines = pairs(b.Engines).map(([slot, e]) => [esc(slot), `${esc(titleOf(e.Name))} <span class="label">level ${e.Level}</span>`]);
+	const passives = pairs(b.Passives).map(([n, lv]) => [`Passive`, `${esc(titleOf(n))} <span class="label">level ${lv}</span>`]);
+	const relics = pairs(b.Relics).map(([n, c]) => esc(titleOf(n)) + (c > 1 ? ` x${c}` : "")).join(", ");
+	const mods = (Array.isArray(b.Mods) ? b.Mods : []).map((m) => esc(titleOf(m))).join(", ");
+	return rows([...engines, ...passives, ["Relics", relics || "-"], ["Hammer", mods || "-"]]);
+}
+function drawerPlayer(p) {
+	const dealt = shareRows(Object.fromEntries(pairs(p.Dealt)));
+	const picks = (p.Picks || []).map((k) => [k.Floor, esc(k.Kind), `<b>${esc(titleOf(k.Took))}</b>`, (k.Offered || []).filter((o) => o !== k.Took).map((o) => esc(titleOf(o))).join(", ")]);
+	const facts = [["Kills", p.Kills], ["Downs", p.Downs], ["Last downed by", p.DownedBy ? esc(titleOf(p.DownedBy)) : null], ["Money earned", p.Money], ["Left on floor", p.Left]];
+	return `<h2>${esc(p.Name)}</h2>${rows(facts.map(([k, v]) => [k, v == null ? null : String(v)]))}
+		<h2>Build</h2>${buildLines(p.Build)}
+		${dealt.length ? `<h2>Damage dealt</h2>${table(["Source", "Damage", "Share", ""], dealt, [1, 2])}` : ""}
+		${picks.length ? `<h2>Picks</h2>${table(["Floor", "Kind", "Took", "Passed on"], picks, [0])}` : ""}`;
+}
+function drawerRun(key) {
+	const r = R.Runs.find((x) => x.Key === key);
+	if (!r) return null;
+	const rooms = (r.Rooms || []).map((m) => [m.Floor, esc(m.Kind), esc(m.Room), clock(m.Seconds), m.Cleared != null ? clock(m.Cleared) : "-", m.Kills, m.Taken, m.Downs]);
+	const facts = [["Result", resultTag(r.Result)], ["Ascension", r.Ascension], ["Reached", `Act ${r.Act}, floor ${r.Floor}`], ["Time", clock(r.Seconds)],
+		["Started", esc(when(r.Started))], ["Version", `${r.Version}${r.Studio ? ", played in Studio" : ""}`]];
+	const killed = sortBy(pairs(r.Killed), ([, n]) => -n).map(([n, c]) => `${esc(titleOf(n))} ${c}`).join(", ");
+	return `<div class="lead"><div><h1>Run ${esc(when(r.Started))}</h1></div></div>${rows(facts.map(([k, v]) => [k, String(v)]))}
+		<p class="text">${killed ? `Killed ${killed}` : ""}</p>
+		${(r.Players || []).map(drawerPlayer).join("")}
+		${rooms.length ? `<h2>Rooms</h2>${table(["Floor", "Kind", "Room", "Time", "Cleared in", "Kills", "Taken", "Downs"], rooms, [0, 3, 4, 5, 6, 7])}` : ""}`;
+}
+
 // shell ------------------------------------------------------------------------------------------------------------
-const RENDER = { "": pageHome, engines: pageEngines, relics: pageRelics, enemies: pageEnemies, boss: pageBoss, rooms: pageRooms, weapon: pageWeapon, systems: pageSystems };
-const DRAWERS = { engine: (n) => D.Engines[n] && drawerEngine(D.Engines[n]), enemy: (n) => D.Enemies[n] && drawerEnemy(D.Enemies[n]) };
+const RENDER = { "": pageHome, engines: pageEngines, relics: pageRelics, enemies: pageEnemies, boss: pageBoss, rooms: pageRooms, weapon: pageWeapon, systems: pageSystems, runs: pageRuns };
+const DRAWERS = { engine: (n) => D.Engines[n] && drawerEngine(D.Engines[n]), enemy: (n) => D.Enemies[n] && drawerEnemy(D.Enemies[n]), run: drawerRun };
 const State = { page: null, open: null, typing: false };
 
 function route() {
@@ -373,6 +534,7 @@ function closeDrawer() { location.hash = `#/${State.page}`; }
 async function start() {
 	$("#nav").innerHTML = PAGES.map(([id, name]) => `<a href="#/${id}" data-page="${id}">${name}</a>`).join("");
 	D = await (await fetch("data/game.json", { cache: "no-cache" })).json();
+	try { R = await (await fetch("data/runs.json", { cache: "no-cache" })).json(); } catch { R = { Runs: [] }; }
 	$("#stamp").textContent = `Exported from the game ${D.Exported}`;
 	document.addEventListener("click", onClick);
 	$("#page").addEventListener("input", (ev) => { if (ev.target.matches("input.search")) { View.q = ev.target.value; State.typing = true; draw(); } });

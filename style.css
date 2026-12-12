@@ -54,6 +54,7 @@ main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 34px 28px 60px; 
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 18px; }
 h1 { font-size: 2.3rem; font-weight: 900; margin: 0; letter-spacing: -0.01em; }
 h2 { font-size: 1.25rem; font-weight: 800; margin: 38px 0 14px; display: flex; align-items: baseline; gap: 10px; }
+h2.boss-name { font-size: 1.7rem; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line, rgba(255,255,255,0.08)); }
 h2 small, .label { font-family: var(--mono); font-size: 0.78rem; color: var(--faint); font-weight: 400; }
 .blurb { color: var(--dim); margin: 6px 0 0; max-width: 640px; }
 

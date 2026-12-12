@@ -96,7 +96,7 @@ local Data = {
 	Engines = Folder("BuildService", "EngineConfigs"),
 	Relics = Folder("BuildService", "RelicConfigs"),
 	Events = Folder("BuildService", "EventConfigs"),
-	FireModes = Folder("BuildService", "FireModeConfigs"),
+	Hammer = Folder("BuildService", "HammerConfigs"),
 	Throws = Folder("BuildService", "ThrowConfigs"),
 	Keywords = Folder("BuildService", "KeywordConfigs"),
 	Enemies = Folder("EnemyService", "EnemyConfigs"),
@@ -121,7 +121,7 @@ local Rooms = {}
 for _, Module in Services.RoomService.Shared.Configs.RoomConfigs:GetChildren() do
 	local Room = Load(Module)
 	if type(Room) == "table" then
-		Rooms[Module.Name] = { Kinds = Clean(Room.Kinds, 0), Kind = Clean(Room.Kind, 0), Size = Clean(Room.Size, 0) }
+		Rooms[Module.Name] = { Kinds = Clean(Room.Kinds, 0), Kind = Clean(Room.Kind, 0), Size = Clean(Room.Size, 0), Bosses = Clean(Room.Bosses, 0) }
 	end
 end
 Data.Rooms = Rooms
