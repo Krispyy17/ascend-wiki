@@ -2,8 +2,10 @@
 # Open Cloud. Needs a read-only API key (scopes universe-datastores.objects:list and :read on this experience), from the
 # ASCEND_RUNLOGS_KEY environment variable or the file ~/.ascend/runlogs.key. The key never goes in this folder.
 # Runs already copied are kept and not fetched again. Run: python tools/runs.py (tools/build.py runs it too).
+# Without a key, copy them through Studio instead: tools/export_runs.luau, then --merge <file> (--keys lists the known ones).
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -105,5 +107,23 @@ def fetch_runs():
 	print(f"run logs: {len(new)} new, {save(runs)} in all")
 
 
+def merge(path):
+	runs = load_cached()
+	with open(path, encoding="utf-8") as handle:
+		new = [run for run in json.load(handle).get("Runs", []) if isinstance(run, dict) and run.get("Key")]
+	for run in new:
+		runs[run["Key"]] = run
+	print(f"run logs: merged {len(new)}, {save(runs)} in all")
+
+
+def print_keys():
+	print("{" + ", ".join(json.dumps(key) for key in sorted(load_cached())) + "}")
+
+
 if __name__ == "__main__":
-	fetch_runs()
+	if len(sys.argv) > 2 and sys.argv[1] == "--merge":
+		merge(sys.argv[2])
+	elif len(sys.argv) > 1 and sys.argv[1] == "--keys":
+		print_keys()
+	else:
+		fetch_runs()

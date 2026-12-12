@@ -35,4 +35,6 @@ It needs a read-only Open Cloud API key, kept outside this folder:
 2. Access permissions: add the Data Stores API, pick the Ascend experience, and give it only `universe-datastores.objects:list` and `universe-datastores.objects:read`.
 3. Save the key to `%USERPROFILE%\.ascend\runlogs.key` (or set `ASCEND_RUNLOGS_KEY`). Never put it in this folder or commit it.
 
+Without a key, copy them through Studio: run `tools/export_runs.luau` with the MCP `execute_luau` tool in Edit, save what it returns to a file, then `python tools/runs.py --merge <file>`. Studio reads the data store itself, so no key is needed. Put the output of `python tools/runs.py --keys` in its `SKIP` list to fetch only new runs.
+
 Runs played in Studio are kept but hidden behind the Studio filter on the page.
