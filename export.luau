@@ -112,10 +112,11 @@ local Data = {
 	Shops = Folder("ShopService", "ShopConfigs"),
 	Ascension = Folder("AscensionService", "AscensionConfigs"),
 	Build = Pick(Services.BuildService.Shared.Constants, {
-		"SLOTS", "FAMILIES", "RARITY_ORDER", "RARITIES", "LEVEL_STEP", "CHOICES", "COLORS", "THROW_ETHER", "THROW_GAP",
-		"DASH_CHARGES", "CHARGE_TIME", "BURN_TICK", "ARMOR_CAP", "RIDER_DEPTH", "REST_HEAL",
+		"SLOTS", "FAMILIES", "RARITY_ORDER", "RARITIES", "LEVEL_STEP", "CHOICES", "COLORS",
+		"DASH_CHARGES", "CHARGE_TIME", "BURN_TICK", "ARMOR_CAP", "RIDER_DEPTH", "REST_HEAL", "HIT_PERCENT",
 	}),
-	Ether = Pick(Services.EtherService.Shared.Constants, { "MAX", "REGEN", "PER_DAMAGE" }),
+	Enemy = Pick(Services.EnemyService.Shared.Constants, { "CHILL" }),
+	Weapon = Pick(Services.WeaponService.Shared.Constants, { "DEFAULT_WEAPON" }),
 }
 
 local Rooms = {}

@@ -8,8 +8,8 @@ const BLURBS = {
 	enemies: "What spawns, when it starts showing up and how long it takes to drop",
 	boss: "The three act bosses, their phases and every attack they throw",
 	rooms: "Room kinds, how often they roll and what they hand out",
-	weapon: "The AK, its heavy slug, the grenade and the Hammer upgrades",
-	systems: "Spirit, keywords, rarities and how enemies scale with floors",
+	weapon: "The AK, its Special, the grenade and the Hammer upgrades",
+	systems: "Keywords, rarities and how enemies scale with floors",
 	runs: "Every run played, how it went and what got picked",
 };
 const PAGES = [
@@ -17,6 +17,8 @@ const PAGES = [
 	["rooms", "Rooms"], ["weapon", "Weapon"], ["systems", "Systems"], ["runs", "Runs"],
 ];
 const SLOT_ORDER = ["Shot", "Special", "Throw", "Dash", "Passive"];
+const SLOT_NAMES = { Shot: "Attack", Throw: "Grenade" };
+const slotName = (s) => SLOT_NAMES[s] || s;
 const FLOORS = [1, 3, 5, 10, 15, 20, 27];
 const LEVELS = [1, 2, 3, 4, 5];
 const SNOW = '<svg viewBox="-50 -50 100 100"><g stroke="currentColor" stroke-width="13" stroke-linecap="square">' +
@@ -58,13 +60,15 @@ function table(head, body, nums = []) {
 	return `<div class="table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 const meter = (share, c) => `<div class="meter" style="--c:${c || "var(--accent)"}"><i style="width:${Math.min(share * 100, 100)}%"></i></div>`;
-const chips = (key, options, colors = {}) => options.map((o) =>
+const chips = (key, options, colors = {}, names = {}) => options.map((o) =>
 	`<button class="chip ${View[key] === o ? "on" : ""}" data-key="${key}" data-value="${esc(o)}">` +
-	`${colors[o] ? `<span class="dot" style="--c:${colors[o]}"></span>` : ""}${esc(o)}</button>`).join("");
+	`${colors[o] ? `<span class="dot" style="--c:${colors[o]}"></span>` : ""}${esc(names[o] || o)}</button>`).join("");
 const head = (title, blurb, side = "") => `<div class="head"><div><h1>${esc(title)}</h1><p class="blurb">${esc(blurb)}</p></div>${side}</div>`;
 
 // game maths -------------------------------------------------------------------------------------------------------
-const gun = () => Object.values(D.Weapons)[0];
+const gun = () => D.Weapons[(D.Weapon || {}).DEFAULT_WEAPON] || Object.values(D.Weapons)[0];
+// Powers and the grenade give damage as per cent of the gun's base hit (Build HIT_PERCENT).
+const hitDamage = (v) => Math.round(v * gun().Stats.Damage * (D.Build.HIT_PERCENT || 0.01));
 const scaling = () => Object.values(D.Scaling)[0];
 function healthScale(floor, players = 1) {
 	const H = scaling().Health;
@@ -96,7 +100,10 @@ function statValue(cfg, st, level, tier, bare) {
 	const scale = cfg.Families ? 1 : (D.Build.RARITIES[tier] || { Scale: 1 }).Scale;
 	if (st.PerLevel) v = v + level - 1;
 	else if (st.Grows) v = v * scale * (1 + D.Build.LEVEL_STEP * (level - 1));
-	return st.Share ? "+" + pct(v) : round(v) + (bare ? "" : st.Suffix || "");
+	const full = ((D.Enemy || {}).CHILL || { Max: 100 }).Max;
+	const shown = st.Hit ? hitDamage(v) : st.Freeze ? Math.ceil(full / Math.max(v, 1e-6) - 1e-6)
+		: st.Fill ? pct(v / full) : st.Share ? pct(v) : round(v);
+	return (st.Prefix || "") + shown + (bare ? "" : st.Suffix || "");
 }
 const rosterOf = (name) => scaling().Roster.find((r) => r.Enemy === name);
 const nameOf = (e) => e.Title || e.Name;
@@ -130,7 +137,7 @@ function engineCard(e) {
 	const tag = e.Families ? `<span class="badge" style="--c:${rarColor("Duo")}">Duo</span>` : "";
 	const when = e.Trigger ? `On ${e.Trigger.toLowerCase()}` : e.Rider ? `Rides ${e.Rider}` : "";
 	return `<article class="card" style="--c:${famColor(e.Element)}" data-open="engine:${e.Name}">
-		<div class="top">${engineIcons(e)}<div><h3>${esc(e.Title)}</h3><div class="sub">${esc(e.Slot)}${when ? ", " + esc(when) : ""}</div></div>
+		<div class="top">${engineIcons(e)}<div><h3>${esc(e.Title)}</h3><div class="sub">${esc(slotName(e.Slot))}${when ? ", " + esc(when) : ""}</div></div>
 		<span style="margin-left:auto">${tag}</span></div><p>${rich(e.Text)}</p><div class="foot-row">${st}</div></article>`;
 }
 function pageEngines() {
@@ -140,7 +147,7 @@ function pageEngines() {
 	colors.Duo = rarColor("Duo");
 	const list = sortBy(all.filter(engineMatches), (e) => [D.Build.FAMILIES.indexOf(e.Element), SLOT_ORDER.indexOf(e.Slot), e.Title].join("|"));
 	return head("Powers", BLURBS.engines, `<span class="label">${list.length} of ${all.length}</span>`) +
-		`<div class="filters">${chips("family", fams, colors)}<span class="gap"></span>${chips("slot", ["All", ...SLOT_ORDER])}
+		`<div class="filters">${chips("family", fams, colors)}<span class="gap"></span>${chips("slot", ["All", ...SLOT_ORDER], {}, SLOT_NAMES)}
 		<input class="search" placeholder="Search powers" value="${esc(View.q)}"></div>
 		<div class="grid">${list.map(engineCard).join("") || '<p class="blurb">Nothing matches</p>'}</div>`;
 }
@@ -154,7 +161,7 @@ function drawerEngine(e) {
 	if (!tiers.includes(View.tier)) View.tier = tiers[0];
 	const body = (e.Stats || []).map((s) => [esc(s.Label + (s.Suffix && !s.Share ? ` (${s.Suffix.trim()})` : "")), ...LEVELS.map((l) => esc(statValue(e, s, l, View.tier, true)))]);
 	const facts = [
-		["Slot", esc(e.Slot)], ["Family", esc((e.Families || [e.Element]).join(" and "))],
+		["Slot", esc(slotName(e.Slot))], ["Family", esc((e.Families || [e.Element]).join(" and "))],
 		["Goes off", e.Trigger ? esc(`When you ${e.Trigger === "Kill" ? "kill an enemy" : "freeze an enemy"}`) : e.Rider ? esc(`With every ${e.Rider} you deal`) : e.At ? esc(e.At === "Start" ? "As the dash starts" : "Where the dash ends") : null],
 		["Needs", e.Requires ? rich(`{${e.Requires}}`) + " target" : null],
 		["Versus", e.Versus ? rich(`x${e.VersusScale} on {${e.Versus.Status}} with ${e.Versus.On}`) : null],
@@ -360,17 +367,15 @@ function pageWeapon() {
 			.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
 		<div class="grid" style="margin-top:22px">
 		<article class="card" style="cursor:default"><h3>${esc(sp.Title)} <span class="label">right click</span></h3><p>${esc(sp.Text)}</p>
-			<div class="foot-row">${stat("Damage", s.Damage * sp.DamageScale)}${stat("Through", sp.Pierce)}${stat("Knock", sp.Knock)}${stat("Spirit", sp.Ether)}${stat("Gap", sp.Gap + "s")}${stat("Gun back", sp.Recovery + "s")}</div></article>
+			<div class="foot-row">${stat("Damage a round", round(s.Damage * sp.RoundScale))}${stat("Most rounds", sp.MostRounds)}${stat("Knock", sp.Knock)}${stat("Gun back", sp.Recovery + "s")}</div></article>
 		<article class="card" style="cursor:default"><h3>${esc(gr.Title)} <span class="label">Q</span></h3><p>${rich(gr.Text)}</p>
-			<div class="foot-row">${stat("Damage", gr.Damage)}${stat("Edge", pct(gr.Edge))}${stat("Radius", gr.Radius)}${stat("Spirit", D.Build.THROW_ETHER)}${stat("Gap", D.Build.THROW_GAP + "s")}</div></article></div>
+			<div class="foot-row">${stat("Damage", hitDamage(gr.Damage))}${stat("Edge", pct(gr.Edge))}${stat("Radius", gr.Radius)}</div></article></div>
 		<h2>Hammer <small>upgrades for the gun from Hammer rooms</small></h2>${table(["Upgrade", "What it does"], sortBy(hammer.filter((m) => m.Group !== "FireMode"), (m) => m.Title).map((m) => [`<b>${esc(m.Title)}</b>`, rich(m.Text)]))}
 		<h2>Fire modes <small>Hammer upgrades that change how the gun fires</small></h2>${table(["Mode", "Damage", "Pellets", "Rate", "Mag", "DPS", "With reloads"], modes, [1, 2, 3, 4, 5, 6])}`;
 }
 
 // systems ----------------------------------------------------------------------------------------------------------
 function pageSystems() {
-	const e = D.Ether, g = gunNumbers(gun().Stats);
-	const fill = g.sustained * e.PER_DAMAGE + e.REGEN;
 	const kw = Object.values(D.Keywords).map((k) => [`<b style="color:${k.Color}">${esc(k.Name)}</b>`, esc(k.Text)]);
 	const rar = relicOrder().map((r) => D.Build.RARITIES[r] || {});
 	const rarTotal = sum(rar.map((r) => r.Weight || 0)) || 1, relicTotal = sum(rar.map((r) => r.RelicWeight || 0)) || 1;
@@ -380,11 +385,7 @@ function pageSystems() {
 		f >= sc.Tough.FromFloor ? pct(Math.min(sc.Tough.Chance + sc.Tough.ChancePerFloor * (f - sc.Tough.FromFloor), sc.Tough.MaxChance)) : "0%",
 		f >= sc.Affix.FromFloor ? pct(Math.min(sc.Affix.Chance + sc.Affix.PerFloor * (f - sc.Affix.FromFloor), sc.Affix.Max)) : "0%"]);
 	return head("Systems", BLURBS.systems) +
-		`<h2>Spirit <small>the bar above health</small></h2>
-		<div class="tiles">${[[e.MAX, "max spirit"], [e.REGEN + "/s", "fills on its own"], [pct(e.PER_DAMAGE), "of any damage you deal"], [D.Build.THROW_ETHER, "a grenade"], [gun().Special.Ether, "a slug"], [round(fill, 1) + "/s", "AK firing nonstop"]]
-			.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-		<p class="blurb" style="margin-top:12px">Full at the start of every fight room, gun damage and power damage both fill it</p>
-		<h2>Keywords</h2>${table(["Keyword", "Means"], kw)}
+		`<h2>Keywords</h2>${table(["Keyword", "Means"], kw)}
 		<h2>Rarities <small>powers roll one, relics have one</small></h2>${table(["Rarity", "Power chance", "Relic chance", "Power numbers", "Shop price"], rarRows, [1, 2, 3, 4])}
 		<h2>Power levels</h2><p class="blurb">Each level adds ${pct(D.Build.LEVEL_STEP)} of the base number, so level 5 is x${round(1 + D.Build.LEVEL_STEP * 4, 1)}</p>
 		<h2>Scaling by floor <small>enemy health and damage</small></h2>${table(["Floor", "HP solo", "HP duo", "HP 4 players", "Damage", "Brute chance", "Affix chance"], floorRows, [0, 1, 2, 3, 4, 5, 6])}`;
