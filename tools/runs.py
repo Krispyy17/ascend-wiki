@@ -104,6 +104,9 @@ def fetch_runs():
 		hint = " (check the key's scopes and that this experience is added to it)" if error.code in (401, 403) else ""
 		print(f"run logs: Open Cloud said {error.code}{hint}; kept {len(runs)} already copied")
 		return
+	if not new:
+		print(f"run logs: none new, {len(runs)} in all")
+		return
 	print(f"run logs: {len(new)} new, {save(runs)} in all")
 
 

@@ -156,6 +156,18 @@ function detailPairs(cfg) {
 	return Object.entries(cfg).filter(([k, v]) => !SKIP_KEYS.has(k) && (typeof v === "number" || typeof v === "string"))
 		.map(([k, v]) => [k, esc(typeof v === "number" ? round(v, 2) : v)]);
 }
+// What a power or relic waits for before it is offered (its Needs groups, all of them, one of each).
+const NEED_SLOTS = ["Shot", "Special", "Throw", "Dash"];
+function needOne(n) {
+	if (n === "Power") return "any power";
+	if (NEED_SLOTS.includes(n)) return `a ${esc(slotName(n))} power`;
+	if (D.Engines[n]) return esc(titleOf(n));
+	return `a ${rich(`{${n}}`)} power`;
+}
+function needsText(needs) {
+	if (!needs || !needs.length) return null;
+	return needs.map((g) => (Array.isArray(g) ? g.map(needOne).join(" or ") : needOne(g))).join(", and ");
+}
 function drawerEngine(e) {
 	const tiers = e.Families ? ["Duo"] : D.Build.RARITY_ORDER;
 	if (!tiers.includes(View.tier)) View.tier = tiers[0];
@@ -164,6 +176,7 @@ function drawerEngine(e) {
 		["Slot", esc(slotName(e.Slot))], ["Family", esc((e.Families || [e.Element]).join(" and "))],
 		["Goes off", e.Trigger ? esc(`When you ${e.Trigger === "Kill" ? "kill an enemy" : "freeze an enemy"}`) : e.Rider ? esc(`With every ${e.Rider} you deal`) : e.At ? esc(e.At === "Start" ? "As the dash starts" : "Where the dash ends") : null],
 		["Needs", e.Requires ? rich(`{${e.Requires}}`) + " target" : null],
+		["Offered once you have", needsText(e.Needs)],
 		["Versus", e.Versus ? rich(`x${e.VersusScale} on {${e.Versus.Status}} with ${e.Versus.On}`) : null],
 		["Against", e.AgainstStatus ? rich(`Everything you deal hits {${e.AgainstStatus}} enemies harder (by level below)`) : null],
 		["Bomblets", e.Split ? esc(`${e.Splits} that fly ${e.Fling.Min} to ${e.Fling.Max} studs, ${e.Split.Damage} damage in ${e.Split.Radius} studs`) : null],
@@ -197,7 +210,7 @@ function pageRelics() {
 	const cards = list.map((r) => `<article class="card" style="--c:${rarColor(r.Rarity)}">
 		<div class="top"><span class="ico" style="--c:${rarColor(r.Rarity)};-webkit-mask:none;mask:none;width:14px;height:14px;transform:rotate(45deg);border-radius:2px"></span>
 		<div><h3>${esc(r.Title)}</h3><div class="sub">${esc(r.Rarity)}, ${(D.Build.RARITIES[r.Rarity] || {}).Price} in shops</div></div></div>
-		<p>${rich(r.Text)}</p><div class="foot-row">${relicPairs(r).map(([k, v]) => stat(k, v)).join("")}</div></article>`).join("");
+		<p>${rich(r.Text)}</p>${r.Needs ? `<p class="sub">Offered once you have ${needsText(r.Needs)}</p>` : ""}<div class="foot-row">${relicPairs(r).map(([k, v]) => stat(k, v)).join("")}</div></article>`).join("");
 	return head("Relics", BLURBS.relics, `<span class="label">${list.length} of ${all.length}</span>`) +
 		`<div class="filters">${chips("rarity", ["All", ...tiers], colors)}<input class="search" placeholder="Search relics" value="${esc(View.q)}"></div>
 		<div class="grid">${cards}</div>`;
@@ -357,8 +370,14 @@ function pageRooms() {
 // weapon -----------------------------------------------------------------------------------------------------------
 function pageWeapon() {
 	const w = gun(), s = w.Stats, g = gunNumbers(s), sp = w.Special, gr = D.Throws.Grenade;
-	const hammer = Object.values(D.Hammer || {});
-	const modes = [["Default", s], ...hammer.filter((m) => m.Group === "FireMode").map((m) => [m.Title, applyMods(s, m.Weapon)])].map(([n, st]) => {
+	const gunKey = Object.keys(D.Weapons).find((k) => D.Weapons[k] === w);
+	const hammer = Object.values(D.Hammer || {}).filter((m) => !m.Gun || m.Gun === gunKey);
+	const fireModes = hammer.filter((m) => m.Group === "FireMode");
+	const groups = {};
+	for (const m of hammer) if (m.Group && m.Group !== "FireMode") (groups[m.Group] = groups[m.Group] || []).push(m.Title);
+	const groupNotes = Object.values(groups).filter((t) => t.length > 1).map((t) => `<p class="blurb">You can only hold one of ${esc(t.join(", "))}.</p>`).join("");
+	const hammerRows = sortBy(hammer.filter((m) => m.Group !== "FireMode"), (m) => `${m.Move || ""} ${m.Title}`).map((m) => [`<b>${esc(m.Title)}</b>${m.Group && groups[m.Group] && groups[m.Group].length > 1 ? ` <span class="label">one of</span>` : ""}`, esc(m.Move || "Gun"), rich(m.Text)]);
+	const modes = [["Default", s], ...fireModes.map((m) => [m.Title, applyMods(s, m.Weapon)])].map(([n, st]) => {
 		const x = gunNumbers(st);
 		return [`<b>${esc(n)}</b>`, round(st.Damage), st.Pellets || 1, round(st.FireRate, 0), st.MagazineSize, round(x.burst, 0), round(x.sustained, 0)];
 	});
@@ -370,8 +389,8 @@ function pageWeapon() {
 			<div class="foot-row">${stat("Damage a round", round(s.Damage * sp.RoundScale))}${stat("Most rounds", sp.MostRounds)}${stat("Knock", sp.Knock)}${stat("Gun back", sp.Recovery + "s")}</div></article>
 		<article class="card" style="cursor:default"><h3>${esc(gr.Title)} <span class="label">Q</span></h3><p>${rich(gr.Text)}</p>
 			<div class="foot-row">${stat("Damage", hitDamage(gr.Damage))}${stat("Edge", pct(gr.Edge))}${stat("Radius", gr.Radius)}</div></article></div>
-		<h2>Hammer <small>upgrades for the gun from Hammer rooms</small></h2>${table(["Upgrade", "What it does"], sortBy(hammer.filter((m) => m.Group !== "FireMode"), (m) => m.Title).map((m) => [`<b>${esc(m.Title)}</b>`, rich(m.Text)]))}
-		<h2>Fire modes <small>Hammer upgrades that change how the gun fires</small></h2>${table(["Mode", "Damage", "Pellets", "Rate", "Mag", "DPS", "With reloads"], modes, [1, 2, 3, 4, 5, 6])}`;
+		<h2>Hammer <small>upgrades for the ${esc(w.Name)} from Hammer rooms, each one at most once</small></h2>${table(["Upgrade", "Changes", "What it does"], hammerRows)}${groupNotes}
+		${fireModes.length ? `<h2>Fire modes <small>Hammer upgrades that change how the gun fires</small></h2>${table(["Mode", "Damage", "Pellets", "Rate", "Mag", "DPS", "With reloads"], modes, [1, 2, 3, 4, 5, 6])}` : ""}`;
 }
 
 // systems ----------------------------------------------------------------------------------------------------------

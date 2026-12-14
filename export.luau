@@ -68,16 +68,30 @@ Clean = function(Value, Depth: number)
 	return nil
 end
 
-local function Folder(Service: string, Kind: string)
+-- Every config module in Container, keyed by module name. With NestKey, modules in subfolders count too and get the
+-- subfolder's name under NestKey (HammerConfigs/AK47/SplitShot -> Gun = "AK47").
+local function AddModules(Out, Container: Instance, NestKey: string?, Nest: string?)
+	for _, Child in Container:GetChildren() do
+		if Child:IsA("ModuleScript") then
+			local Data = Load(Child)
+			if type(Data) == "table" then
+				local Cleaned = Clean(Data, 0)
+				if NestKey and Nest then
+					Cleaned[NestKey] = Nest
+				end
+				Out[Child.Name] = Cleaned
+			end
+		elseif Child:IsA("Folder") and NestKey then
+			AddModules(Out, Child, NestKey, Child.Name)
+		end
+	end
+end
+
+local function Folder(Service: string, Kind: string, NestKey: string?)
 	local Found = Services[Service].Shared.Configs:FindFirstChild(Kind)
 	local Out = {}
-	for _, Module in (if Found then Found:GetChildren() else {}) do
-		if Module:IsA("ModuleScript") then
-			local Data = Load(Module)
-			if type(Data) == "table" then
-				Out[Module.Name] = Clean(Data, 0)
-			end
-		end
+	if Found then
+		AddModules(Out, Found, NestKey, nil)
 	end
 	return Out
 end
@@ -96,7 +110,7 @@ local Data = {
 	Engines = Folder("BuildService", "EngineConfigs"),
 	Relics = Folder("BuildService", "RelicConfigs"),
 	Events = Folder("BuildService", "EventConfigs"),
-	Hammer = Folder("BuildService", "HammerConfigs"),
+	Hammer = Folder("BuildService", "HammerConfigs", "Gun"),
 	Throws = Folder("BuildService", "ThrowConfigs"),
 	Keywords = Folder("BuildService", "KeywordConfigs"),
 	Enemies = Folder("EnemyService", "EnemyConfigs"),
