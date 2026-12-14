@@ -197,6 +197,7 @@ function relicPairs(r) {
 		if (k === "Weapon") {
 			for (const [m, x] of Object.entries(v.Multiply || {})) out.push([m, "x" + round(x, 2)]);
 			for (const [m, x] of Object.entries(v.Add || {})) out.push([m, (x > 0 ? "+" : "") + x]);
+			for (const [m, x] of Object.entries((v.Special || {}).Multiply || {})) out.push(["Special " + m, "x" + round(x, 2)]);
 		} else if (typeof v === "number") out.push([k, round(v, 2)]);
 	}
 	return out;
@@ -338,7 +339,7 @@ function pageRooms() {
 	const kinds = sortBy(Object.values(D.Kinds), (k) => -k.Weight);
 	const total = sum(kinds.map((k) => k.Weight));
 	const kindRows = kinds.map((k) => {
-		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Repeat === false && "never twice in a row", k.Chests && `chests ${pct(k.Chests.Chance)}, up to ${k.Chests.Most}`, k.RewardMix && `relic pick of ${k.RewardMix.join(", ")}`].filter(Boolean).join(", ");
+		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Repeat === false && "never twice in a row", k.Chests && `chests ${pct(k.Chests.Chance)}, up to ${k.Chests.Most}`, k.RewardMix && `relic pick of ${k.RewardMix.join(", ")}`, k.AlsoReward && `then a ${(deep(D.Rewards, `${k.AlsoReward}.Title`) || k.AlsoReward).toLowerCase()} pick`].filter(Boolean).join(", ");
 		return [`<b style="color:${k.Color || "inherit"}">${esc(k.Title)}</b>`, k.Weight ? meter(k.Weight / total, k.Color) : '<span class="label">fixed</span>', k.Weight ? pct(k.Weight / total) : "", k.FromFloor, esc(deep(D.Rewards, `${k.Reward}.Title`) || k.Reward || ""), esc(extra)];
 	});
 	const myst = D.Kinds.Mystery && D.Kinds.Mystery.Becomes;
@@ -519,14 +520,16 @@ function drawerPlayer(p) {
 function drawerRun(key) {
 	const r = R.Runs.find((x) => x.Key === key);
 	if (!r) return null;
-	const rooms = (r.Rooms || []).map((m) => [m.Floor, esc(m.Kind), esc(m.Room), clock(m.Seconds), m.Cleared != null ? clock(m.Cleared) : "-", m.Kills, m.Taken, m.Downs]);
+	const doorText = (d) => d.startsWith("Engine:") ? d.slice(7) + " power" : d;
+	const downText = (m) => m.Downs ? `${m.Downs}${m.DownedBy ? ` <span class="label">${m.DownedBy.map((n) => esc(titleOf(n))).join(", ")}</span>` : ""}` : m.Downs;
+	const rooms = (r.Rooms || []).map((m) => [m.Floor, esc(m.Kind), esc(m.Room), clock(m.Seconds), m.Cleared != null ? clock(m.Cleared) : "-", m.Kills, m.Taken, downText(m), esc((m.Doors || []).map(doorText).join(", ") || "-")]);
 	const facts = [["Result", resultTag(r.Result)], ["Ascension", r.Ascension], ["Reached", `Act ${r.Act}, floor ${r.Floor}`], ["Time", clock(r.Seconds)],
 		["Started", esc(when(r.Started))], ["Version", `${r.Version}${r.Studio ? ", played in Studio" : ""}`]];
 	const killed = sortBy(pairs(r.Killed), ([, n]) => -n).map(([n, c]) => `${esc(titleOf(n))} ${c}`).join(", ");
 	return `<div class="lead"><div><h1>Run ${esc(when(r.Started))}</h1></div></div>${rows(facts.map(([k, v]) => [k, String(v)]))}
 		<p class="text">${killed ? `Killed ${killed}` : ""}</p>
 		${(r.Players || []).map(drawerPlayer).join("")}
-		${rooms.length ? `<h2>Rooms</h2>${table(["Floor", "Kind", "Room", "Time", "Cleared in", "Kills", "Taken", "Downs"], rooms, [0, 3, 4, 5, 6, 7])}` : ""}`;
+		${rooms.length ? `<h2>Rooms</h2>${table(["Floor", "Kind", "Room", "Time", "Cleared in", "Kills", "Taken", "Downs", "Doors after"], rooms, [0, 3, 4, 5, 6, 7])}` : ""}`;
 }
 
 // shell ------------------------------------------------------------------------------------------------------------
