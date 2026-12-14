@@ -274,23 +274,23 @@ function drawerEnemy(e) {
 }
 
 // boss -------------------------------------------------------------------------------------------------------------
-const ringCounts = (m) => m.Rings.map((r) => r.Count).join(", ").replace(/, (\d+)$/, " and $1");
 const MOVES = {
-	Volley: (m) => `${m.Shots} fans of ${m.Count} shots across ${m.Arc} degrees`,
-	Rush: (m) => `${m.Count} charges at ${m.Speed} studs/s, ${m.Damage} each`,
+	Shackles: (m) => `${m.Count} heavy chain balls home in on every player for ${m.Steer}s, ${m.Shot.Damage} each`,
+	Rush: (m) => `${m.Repeat} charges at ${m.Speed} studs/s with no pause, ${m.Damage} each; each leaves a chain fence that burns ${m.Chain.Burn} for ${m.Chain.Linger}s, and the last ends in a ${m.Slam.Damage} slam`,
+	Toll: (m) => `${m.Count} chain rings close in from past the farthest player, each with one gap, ${m.Damage} each`,
+	Hook: (m) => `Over ${m.Beyond} studs away or hiding, it yanks itself onto you, ${m.Damage} where it lands`,
+	Lockdown: (m) => `A cell of chains round every player that closes as the windup ends and burns ${m.Burn} for ${m.Linger}s${m.Next ? `, then ${m.Next.join(" or ")}` : ""}`,
 	Call: (m) => `Calls ${m.Count} ${titleOf(m.Enemy)}s, never more than ${m.Most} up`,
-	Lob: (m, w) => `A boulder at every player plus ${m.Extra} more within ${m.Scatter} studs, ${w.Bomb.Damage} each`,
-	Fissure: (m) => `Cracks the ground in a line of ${m.Count} toward you, ${m.Damage} each`,
-	Fan: (m) => `${m.Lines} fissures across ${m.Arc} degrees, ${m.Damage} each`,
-	Sweep: (m) => `Slams a ${m.Arc} degree arc in front, rings of ${ringCounts(m)}, ${m.Damage} each`,
-	Rockfall: (m) => `${m.Count} rocks fall around players within ${m.Spread} studs, ${m.Damage} each`,
-	Wave: (m) => `${m.Count} ground waves ${m.Height} studs tall out to ${m.Distance}, ${m.Damage} each, jump them`,
-	Quake: (m, w) => `${m.Damage ? "Craters" : "Bombs"} in rings of ${ringCounts(m)} out to ${m.Rings[m.Rings.length - 1].Distance} studs, ${m.Damage || w.Bomb.Damage} each${m.Follow ? `, then ${m.Follow} on you` : ""}`,
+	Faultline: (m) => `${m.Lines} cracks star out to the walls and burn ${m.Burn} for ${m.Linger}s, ${m.Repeat} in a row, each star turned`,
+	Avalanche: (m) => `${m.Rows} rows of falling rock sweep across the room with one moving gap, ${m.Burn} each`,
+	Boulder: (m) => `A rock lands on you for ${m.Damage}, then rolls on and bounces off ${m.Bounces} wall, ${m.Roll.Damage} if it hits`,
+	Upheaval: (m) => `${m.Count} eruptions in a row under every player, ${m.Damage} each`,
+	Slam: (m) => `Leaps ${m.Height} studs up and lands on you, ${m.Damage} damage`,
 	Burst: (m, w) => `${m.Shots} quick shots, ${w.Shot.Damage} each`,
-	Dash: (m) => `${m.Repeat} dashes at ${m.Speed} studs/s, ${m.Damage} each`,
-	Trail: (m) => `${m.Repeat} dashes that drop mines behind it, ${m.Mine.Damage} each`,
-	Leap: (m) => `Leaps ${m.Height} studs up and lands on you, ${m.Damage} damage`,
-	Barrage: (m) => `${m.Count} grenades across ${m.Arc} degrees, ${m.Damage} each`,
+	Snipe: (m) => `${m.Repeat} near instant shots in a row at where you are heading, ${m.Shot.Damage} each`,
+	Pursuit: (m) => `${m.Repeat} short dashes at you, ${m.Damage} each, each ending in a ${m.Slash.Damage} slash`,
+	Snare: (m) => `A cell you cannot jump round where each player will be, a mine at each corner, then ${(m.Next || []).join(" or ")}`,
+	Rain: (m) => `Leaps ${m.Height} studs up and drops closing rings of shots round every player, ${m.Shot.Damage} each`,
 	Vault: (m) => `Kicks off a wall into a leap, ${m.Damage} where it lands`,
 	Stomp: (m) => `Stomps anyone within ${m.Trigger} studs, ${m.Damage} damage`,
 };
@@ -317,7 +317,7 @@ function plateTable(w) {
 }
 function bossSection(w) {
 	const b = w.Boss, act = actOf(w.Name), k = killTime(w.Health, gun().Stats);
-	const phases = b.Phases.map((p, i) => `<div class="phase"><b>Phase ${i + 1}</b> <span class="label">${p.Below >= 1 ? "from the start" : `below ${pct(p.Below)} health`}${p.Chain ? ", chained" : ""}</span>
+	const phases = b.Phases.map((p, i) => `<div class="phase"><b>Phase ${i + 1}</b> <span class="label">${p.Below >= 1 ? "from the start" : `below ${pct(p.Below)} health`}${p.Chain ? ", chained" : ""}${p.Repeat ? ", " + Object.entries(p.Repeat).map(([k, v]) => `${k} x${v}`).join(", ") : ""}</span>
 		<div class="pattern">${p.Pattern.map((m) => `<span>${esc(m)}</span>`).join("")}</div></div>`).join("");
 	const moves = Object.entries(MOVES).filter(([n]) => b[n]).map(([n, f]) => [`<b>${n}</b>`, esc(f(b[n], w)), round(b[n].Windup, 2) + "s", round(b[n].Recover, 2) + "s"]);
 	const facts = [["Health", w.Health], ["Size", "x" + w.Size], ["Speed", w.WalkSpeed + " studs/s"], ["Money", w.Money], ["Arena", arenaOf(w.Name)], ["AK alone", `${k.shots} hits, ${round(k.time, 0)}s`]];
