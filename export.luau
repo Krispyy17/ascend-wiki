@@ -131,6 +131,7 @@ local Data = {
 	}),
 	Enemy = Pick(Services.EnemyService.Shared.Constants, { "CHILL" }),
 	Weapon = Pick(Services.WeaponService.Shared.Constants, { "DEFAULT_WEAPON" }),
+	Room = Pick(Services.RoomService.Shared.Constants, { "ICON_GLOW_SCALE" }),
 }
 
 local Rooms = {}

@@ -5,7 +5,7 @@ A static reference site for Ascend. Every page is drawn from `data/game.json`, w
 ## Updating
 
 1. In Studio, run the contents of `export.luau` through the MCP `execute_luau` tool and save the returned JSON as `data/game.json`.
-2. `python tools/build.py`: downloads any new icons, redraws the enemy portraits and copies new run logs (below).
+2. `python tools/build.py`: downloads any new icons, makes the enemy portraits (Studio renders in `img/enemies_local` win over drawn ones) and copies new run logs (below).
 3. Commit and push. GitHub Pages serves the main branch root.
 
 ## Layout
@@ -17,7 +17,8 @@ A static reference site for Ascend. Every page is drawn from `data/game.json`, w
 | `tools/build.py` | Icons, enemy portraits, then `tools/runs.py` |
 | `tools/runs.py` | Copies the game's run logs into `data/runs.json` |
 | `data/runs.json` | Every run copied so far (the Runs page) |
-| `img/icons_local` | Icons drawn locally that win over Roblox's copy |
+| `img/icons_local` | The game's icons, copied from `art/ascend_icons` (Roblox's thumbnail service only gives placeholders for them) |
+| `img/enemies_local` | Enemy renders captured in Studio, used over the drawn portraits |
 | `app.js` | Pages, filters and detail drawers |
 | `style.css` | Look |
 

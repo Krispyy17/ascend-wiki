@@ -2,15 +2,15 @@
 "use strict";
 
 const BLURBS = {
-	home: "Every power, relic, enemy and room in the game, straight from its configs",
-	engines: "Hades style boons, one per slot plus as many passives as you find",
-	relics: "Small stacking upgrades from elites, treasure and shops",
-	enemies: "What spawns, when it starts showing up and how long it takes to drop",
-	boss: "The three act bosses, their phases and every attack they throw",
-	rooms: "Room kinds, how often they roll and what they hand out",
-	weapon: "The AK, its Special, the grenade and the Hammer upgrades",
-	systems: "Keywords, rarities and how enemies scale with floors",
-	runs: "Every run played, how it went and what got picked",
+	home: "Info on the powers, relics, enemies and bosses in Ascend. The numbers are pulled from the game, so they match the current version.",
+	engines: "You get one power per slot (Attack, Special, Grenade, Dash) and as many passives as you find.",
+	relics: "Small upgrades that stack. You get them from elites, chests and shops.",
+	enemies: "When each enemy starts spawning and how long it takes to kill with the AK.",
+	boss: "One boss at the end of each act.",
+	rooms: "Room types, how often they show up and what you get for clearing them.",
+	weapon: "The AK, its Special, grenades and Hammer upgrades.",
+	systems: "Keywords, rarities and how enemies scale per floor.",
+	runs: "Runs from the game's logs, with damage, picks and deaths.",
 };
 const PAGES = [
 	["", "Overview"], ["engines", "Powers"], ["relics", "Relics"], ["enemies", "Enemies"], ["boss", "Bosses"],
@@ -21,8 +21,6 @@ const SLOT_NAMES = { Shot: "Attack", Throw: "Grenade" };
 const slotName = (s) => SLOT_NAMES[s] || s;
 const FLOORS = [1, 5, 9, 11, 15, 19, 21, 25, 29];
 const LEVELS = [1, 2, 3, 4, 5];
-const SNOW = '<svg viewBox="-50 -50 100 100"><g stroke="currentColor" stroke-width="13" stroke-linecap="square">' +
-	'<line y1="-44" y2="44"/><line y1="-44" y2="44" transform="rotate(60)"/><line y1="-44" y2="44" transform="rotate(120)"/></g></svg>';
 
 let D = null;
 const View = { family: "All", slot: "All", rarity: "All", q: "", tier: "Common", source: "Live", version: "All" };
@@ -38,14 +36,17 @@ const deep = (o, path) => path.split(".").reduce((v, k) => (v == null ? v : v[k]
 // colours and icons ------------------------------------------------------------------------------------------------
 const famColor = (f) => D.Build.COLORS[f] || "#9aa1aa";
 const rarColor = (r) => (D.Build.RARITIES[r] || {}).Color || "#ebebeb";
-function famIcon(f, size) {
-	const c = famColor(f);
-	const style = size ? `width:${size}px;height:${size}px;` : "";
-	if (f === "Frost") return `<span class="ico svg" style="${style}--c:${c}">${SNOW}</span>`;
-	const img = deep(D.Rewards, `${f}.Icon.Image`);
-	if (!img) return `<span class="ico" style="${style}--c:${c};border-radius:50%;-webkit-mask:none;mask:none"></span>`;
-	return `<span class="ico" style="${style}--c:${c};--img:url(img/icons/${img.replace("rbxassetid://", "")}.png)"></span>`;
+// A reward's icon as the game draws it (RoomService BuildIcon): a Glow image in its own colours, ICON_GLOW_SCALE times
+// the box so its baked glow has room, times its Scale; an icon with no image is a diamond in the colour.
+function rewardIcon(name, color, size = 34) {
+	const icon = deep(D.Rewards, `${name}.Icon`) || {};
+	const box = `width:${size}px;height:${size}px;--c:${color}`;
+	if (!icon.Image) return `<span class="ico diamond" style="${box}"></span>`;
+	const grow = (icon.Glow ? deep(D, "Room.ICON_GLOW_SCALE") || 1 : 1) * (icon.Scale || 1);
+	const px = Math.round(size * grow);
+	return `<span class="ico" style="${box}"><img src="img/icons/${icon.Image.replace("rbxassetid://", "")}.png" alt="" width="${px}" height="${px}"></span>`;
 }
+const famIcon = (f, size) => rewardIcon(f, famColor(f), size);
 function rich(text) {
 	return esc(text).replace(/\{(\w+)\}/g, (_, k) => {
 		const kw = D.Keywords[k];
@@ -120,13 +121,8 @@ const relicOrder = () => [...D.Build.RARITY_ORDER, "Cursed"];
 
 // overview ---------------------------------------------------------------------------------------------------------
 function pageHome() {
-	const c = (o) => Object.keys(o).length;
-	const tiles = [[c(D.Engines), "powers"], [c(D.Relics), "relics"], [c(D.Enemies), "enemies"], [c(D.Rooms), "room layouts"],
-		[c(D.Events), "events"], [D.Ascension.Default.length, "ascension levels"]];
-	const go = PAGES.slice(1).map(([id, name]) => `<a href="#/${id}"><b>${name}</b><p>${esc(BLURBS[id])}</p></a>`).join("");
-	return `<section class="hero"><h1>Ascend<span>.</span></h1><p class="blurb">${esc(BLURBS.home)}</p>
-		<div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div></section>
-		<h2>Sections</h2><div class="go">${go}</div>`;
+	const links = PAGES.slice(1).map(([id, name]) => `<li><a href="#/${id}">${name}</a><span>${esc(BLURBS[id])}</span></li>`).join("");
+	return `<section class="hero"><h1>Ascend Wiki</h1><p class="blurb">${esc(BLURBS.home)}</p></section><ul class="pages">${links}</ul>`;
 }
 
 // engines ----------------------------------------------------------------------------------------------------------
@@ -192,7 +188,7 @@ function drawerEngine(e) {
 	];
 	return `<div class="lead">${engineIcons(e, 48)}<div><h1>${esc(e.Title)}</h1><span class="label">${esc(e.Name)}</span></div></div>
 		<p class="text">${rich(e.Text)}</p>${rows(facts)}
-		<h2>By level <small>${e.Families ? "duos are one rarity" : "rarity scales every number that grows"}</small></h2>
+		<h2>By level <small>${e.Families ? "duos only come in one rarity" : "numbers at each rarity"}</small></h2>
 		<div class="filters">${chips("tier", tiers, Object.fromEntries(tiers.map((t) => [t, rarColor(t)])))}</div>
 		${body.length ? table(["", ...LEVELS.map((l) => "Lv " + l)], body, [1, 2, 3, 4, 5]) : '<p class="blurb">No numbers that grow</p>'}
 		<h2>Raw numbers</h2>${rows(detailPairs(e))}`;
@@ -218,7 +214,7 @@ function pageRelics() {
 	const tiers = relicOrder().filter((t) => all.some((r) => r.Rarity === t));
 	const colors = Object.fromEntries(tiers.map((r) => [r, rarColor(r)]));
 	const cards = list.map((r) => `<article class="card" style="--c:${rarColor(r.Rarity)}">
-		<div class="top"><span class="ico" style="--c:${rarColor(r.Rarity)};-webkit-mask:none;mask:none;width:14px;height:14px;transform:rotate(45deg);border-radius:2px"></span>
+		<div class="top">${rewardIcon("Relic", rarColor(r.Rarity))}
 		<div><h3>${esc(r.Title)}</h3><div class="sub">${esc(r.Rarity)}, ${(D.Build.RARITIES[r.Rarity] || {}).Price} in shops</div></div></div>
 		<p>${rich(r.Text)}</p>${r.Needs ? `<p class="sub">Offered once you have ${needsText(r.Needs)}</p>` : ""}<div class="foot-row">${relicPairs(r).map(([k, v]) => stat(k, v)).join("")}</div></article>`).join("");
 	return head("Relics", BLURBS.relics, `<span class="label">${list.length} of ${all.length}</span>`) +
@@ -274,7 +270,7 @@ function pageEnemies() {
 	const a = scaling().Affix;
 	const affixes = Object.values(D.Affixes).map((x) => {
 		const what = x.Split ? `Splits into ${x.Split.Count} at ${pct(x.Split.Health)} health each` : x.Shield ? `A shield worth ${pct(x.Shield.Share)} of its health, back at ${x.Shield.Regen} a second` : x.Burn ? `Hits set you burning, ${x.Burn.Dps} a second for ${x.Burn.Time}s` : "";
-		return `<article class="card" style="--c:${x.Look.Tint}"><div class="top"><span class="ico" style="--c:${x.Look.Tint};-webkit-mask:none;mask:none;width:14px;height:14px;border-radius:50%"></span>
+		return `<article class="card" style="--c:${x.Look.Tint}"><div class="top"><span class="ico dot" style="--c:${x.Look.Tint}"></span>
 			<div><h3>${esc(x.Name)}</h3><div class="sub">Elite affix</div></div></div><p>${esc(what)}</p>
 			<div class="foot-row">${x.Health ? stat("Health", "x" + x.Health) : ""}${stat("Money", "+" + x.Money)}${x.RelicDrop ? stat("Relic drop", pct(x.RelicDrop)) : ""}</div></article>`;
 	}).join("");
@@ -593,7 +589,8 @@ async function start() {
 	$("#nav").innerHTML = PAGES.map(([id, name]) => `<a href="#/${id}" data-page="${id}">${name}</a>`).join("");
 	D = await (await fetch("data/game.json", { cache: "no-cache" })).json();
 	try { R = await (await fetch("data/runs.json", { cache: "no-cache" })).json(); } catch { R = { Runs: [] }; }
-	$("#stamp").textContent = `Exported from the game ${D.Exported}`;
+	const day = new Date(D.Exported.replace(" UTC", "Z").replace(" ", "T"));
+	$("#stamp").textContent = `Last updated ${day.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
 	document.addEventListener("click", onClick);
 	$("#page").addEventListener("input", (ev) => { if (ev.target.matches("input.search")) { View.q = ev.target.value; State.typing = true; draw(); } });
 	$("#close").addEventListener("click", closeDrawer);

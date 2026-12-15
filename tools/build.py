@@ -1,6 +1,7 @@
-# Ascend wiki build: fetches the icons data/game.json points at and renders an enemy portrait for every enemy (the
-# Husk body from the export, each enemy's Paint tint and Strip). Run after a new export: python tools/build.py
-# Icons already downloaded are kept; portraits are always redrawn (they are cheap).
+# Ascend wiki build: fetches the icons data/game.json points at and makes an enemy portrait for every enemy: a render
+# captured in Studio (img/enemies_local/<Name>.png) when there is one, else drawn from the Husk body in the export with
+# the enemy's Paint tint and Strip. Run after a new export: python tools/build.py
+# Icons already downloaded are kept; drawn portraits are always redrawn (they are cheap).
 import json
 import os
 import re
@@ -18,6 +19,7 @@ ICONS = os.path.join(ROOT, "img", "icons")
 # placeholder.
 LOCAL = os.path.join(ROOT, "img", "icons_local")
 ENEMIES = os.path.join(ROOT, "img", "enemies")
+RENDERS = os.path.join(ROOT, "img", "enemies_local")
 AGENT = {"User-Agent": "ascend-wiki-build/1.0"}
 
 EYE = (255, 122, 46)
@@ -128,6 +130,14 @@ def render(enemy, body, path):
 	canvas.resize((SIZE, SIZE), Image.LANCZOS).save(path)
 
 
+def copy_render(name):
+	source = os.path.join(RENDERS, name + ".png")
+	if not os.path.exists(source):
+		return False
+	Image.open(source).convert("RGBA").save(os.path.join(ENEMIES, name + ".png"))
+	return True
+
+
 def main():
 	data = json.load(open(DATA, encoding="utf-8"))
 	fetch_icons(data)
@@ -135,12 +145,15 @@ def main():
 	body = data["Body"]
 	for name, enemy in data["Enemies"].items():
 		path = os.path.join(ENEMIES, name + ".png")
+		if copy_render(name):
+			continue
 		# A skinned enemy's config no longer describes the block body, so its last drawn portrait is kept.
 		if enemy.get("Skin") and os.path.exists(path):
 			continue
 		render(enemy, body, path)
 	for name, variant in data.get("Variants", {}).items():
-		render({"Paint": variant.get("Look")}, body, os.path.join(ENEMIES, "Variant_" + name + ".png"))
+		if not copy_render("Variant_" + name):
+			render({"Paint": variant.get("Look")}, body, os.path.join(ENEMIES, "Variant_" + name + ".png"))
 	print("built", len(data["Enemies"]), "portraits,", len(os.listdir(ICONS)), "icons")
 	fetch_runs()
 
