@@ -87,6 +87,16 @@ def save(runs):
 	return len(ordered)
 
 
+# One entry's run, or None for one gone since it was listed (deleted) so it can't stall every later copy.
+def read_entry(entry_id, key):
+	try:
+		return read_value(call(BASE + "/entries/" + urllib.parse.quote(entry_id, safe=""), key))
+	except urllib.error.HTTPError as error:
+		if error.code == 404:
+			return None
+		raise
+
+
 def fetch_runs():
 	key = read_key()
 	if not key:
@@ -96,7 +106,7 @@ def fetch_runs():
 	try:
 		new = [entry_id for entry_id in list_ids(key) if entry_id not in runs]
 		for entry_id in new:
-			value = read_value(call(BASE + "/entries/" + urllib.parse.quote(entry_id, safe=""), key))
+			value = read_entry(entry_id, key)
 			if value:
 				runs[value["Key"]] = value
 			time.sleep(GAP)
