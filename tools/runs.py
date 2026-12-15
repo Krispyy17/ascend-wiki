@@ -98,11 +98,23 @@ def describe(entry):
 	return f"entry fields {sorted(entry)}, {shape}"
 
 
+# Open Cloud names an entry "<scope>/<key>" (scope "global" unless the game set one): the run's own Key is the last part.
+def split_id(entry_id):
+	scope, _, key = entry_id.rpartition("/")
+	return scope, key
+
+
+def entry_url(entry_id):
+	scope, key = split_id(entry_id)
+	place = f"/scopes/{urllib.parse.quote(scope, safe='')}" if scope else ""
+	return BASE + place + "/entries/" + urllib.parse.quote(key, safe="")
+
+
 # One entry's run and None, or None and why not (gone since it was listed, or not a run) so one bad entry can't stall
 # every later copy.
 def read_entry(entry_id, key):
 	try:
-		entry = call(BASE + "/entries/" + urllib.parse.quote(entry_id, safe=""), key)
+		entry = call(entry_url(entry_id), key)
 	except urllib.error.HTTPError as error:
 		if error.code == 404:
 			return None, "not found (404)"
@@ -118,7 +130,7 @@ def fetch_runs():
 		return
 	runs = load_cached()
 	try:
-		new = [entry_id for entry_id in list_ids(key) if entry_id not in runs]
+		new = [entry_id for entry_id in list_ids(key) if split_id(entry_id)[1] not in runs]
 		added = 0
 		for entry_id in new:
 			value, why = read_entry(entry_id, key)
