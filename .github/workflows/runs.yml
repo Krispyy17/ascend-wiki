@@ -1,0 +1,45 @@
+# Copies new run logs from the game into data/runs.json every 5 minutes (tools/runs.py; GitHub may start a scheduled
+# job some minutes late), so the Runs page keeps up on its own. Needs the repo secret ASCEND_RUNLOGS_KEY: a read-only Roblox Open Cloud key (universe-datastores.objects:list
+# and :read on Ascend). Without it the job only prints that it skipped. Run it by hand from the Actions tab too.
+name: Copy run logs
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: run-logs
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Copy new runs
+        env:
+          ASCEND_RUNLOGS_KEY: ${{ secrets.ASCEND_RUNLOGS_KEY }}
+        run: python tools/runs.py
+      - name: Publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/runs.json; then
+            echo "no new runs"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/runs.json
+          git commit -m "Run logs"
+          git pull --rebase
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
