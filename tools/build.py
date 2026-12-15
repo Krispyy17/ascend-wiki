@@ -134,7 +134,11 @@ def main():
 	os.makedirs(ENEMIES, exist_ok=True)
 	body = data["Body"]
 	for name, enemy in data["Enemies"].items():
-		render(enemy, body, os.path.join(ENEMIES, name + ".png"))
+		path = os.path.join(ENEMIES, name + ".png")
+		# A skinned enemy's config no longer describes the block body, so its last drawn portrait is kept.
+		if enemy.get("Skin") and os.path.exists(path):
+			continue
+		render(enemy, body, path)
 	for name, variant in data.get("Variants", {}).items():
 		render({"Paint": variant.get("Look")}, body, os.path.join(ENEMIES, "Variant_" + name + ".png"))
 	print("built", len(data["Enemies"]), "portraits,", len(os.listdir(ICONS)), "icons")

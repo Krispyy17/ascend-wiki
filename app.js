@@ -222,7 +222,7 @@ function attackLine(e) {
 	const out = [];
 	if (e.Shot) out.push(`Shoots ${e.Shot.Damage} at ${e.Shot.Speed} studs/s`);
 	if (e.Bomb && e.Bomb.Range) out.push(`Blows up for ${e.Bomb.Damage} in ${e.Bomb.Radius} studs, ${e.Bomb.EnemyDamage} to enemies`);
-	else if (e.Bomb) out.push(`Lobs bombs, ${e.Bomb.Damage} in ${e.Bomb.Radius} studs`);
+	else if (e.Bomb) out.push(`Lobs bombs, ${e.Bomb.Damage} in ${+(e.Bomb.Radius * (e.Size || 1)).toFixed(1)} studs`);
 	if (!e.Shot && !e.Bomb) out.push(`Slams for ${e.Attack.Damage}, ${e.Attack.Windup}s wind up`);
 	if (e.Fly) out.push(`Flies, circling ${e.Fly.Orbit} studs out`);
 	if (e.Aim) out.push(`Locks aim ${e.Aim.Lock}s before firing`);
@@ -276,7 +276,7 @@ function drawerEnemy(e) {
 // boss -------------------------------------------------------------------------------------------------------------
 const MOVES = {
 	Shackles: (m) => `${m.Count} heavy chain balls home in on every player for ${m.Steer}s, ${m.Shot.Damage} each`,
-	Rush: (m) => `${m.Repeat} charges at ${m.Speed} studs/s with no pause, ${m.Damage} each; each leaves a chain fence that burns ${m.Chain.Burn} for ${m.Chain.Linger}s, and the last ends in a ${m.Slam.Damage} slam`,
+	Rush: (m) => `${m.Repeat} charges at ${m.Speed} studs/s with no pause, ${m.Damage} each; ${m.Chain ? `each leaves a chain fence that burns ${m.Chain.Burn} for ${m.Chain.Linger}s, and ` : ""}the last ends in a ${m.Slam.Damage} slam`,
 	Toll: (m) => `${m.Count} chain rings close in from past the farthest player, each with one gap, ${m.Damage} each`,
 	Hook: (m) => `Over ${m.Beyond} studs away or hiding, it yanks itself onto you, ${m.Damage} where it lands`,
 	Lockdown: (m) => `A cell of chains round every player that closes as the windup ends and burns ${m.Burn} for ${m.Linger}s${m.Next ? `, then ${m.Next.join(" or ")}` : ""}`,
