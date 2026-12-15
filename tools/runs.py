@@ -87,14 +87,28 @@ def save(runs):
 	return len(ordered)
 
 
-# One entry's run, or None for one gone since it was listed (deleted) so it can't stall every later copy.
+# What an entry that held no readable run looked like: field names and types only (the job's log is public).
+def describe(entry):
+	value = entry.get("value")
+	shape = f"value is {type(value).__name__}"
+	if isinstance(value, dict):
+		shape += f" with fields {sorted(value)[:12]}"
+	elif isinstance(value, str):
+		shape += f" of {len(value)} characters"
+	return f"entry fields {sorted(entry)}, {shape}"
+
+
+# One entry's run and None, or None and why not (gone since it was listed, or not a run) so one bad entry can't stall
+# every later copy.
 def read_entry(entry_id, key):
 	try:
-		return read_value(call(BASE + "/entries/" + urllib.parse.quote(entry_id, safe=""), key))
+		entry = call(BASE + "/entries/" + urllib.parse.quote(entry_id, safe=""), key)
 	except urllib.error.HTTPError as error:
 		if error.code == 404:
-			return None
+			return None, "not found (404)"
 		raise
+	value = read_value(entry)
+	return (value, None) if value else (None, describe(entry))
 
 
 def fetch_runs():
@@ -105,19 +119,23 @@ def fetch_runs():
 	runs = load_cached()
 	try:
 		new = [entry_id for entry_id in list_ids(key) if entry_id not in runs]
+		added = 0
 		for entry_id in new:
-			value = read_entry(entry_id, key)
+			value, why = read_entry(entry_id, key)
 			if value:
 				runs[value["Key"]] = value
+				added += 1
+			else:
+				print(f"run logs: skipped {entry_id}: {why}")
 			time.sleep(GAP)
 	except urllib.error.HTTPError as error:
 		hint = " (check the key's scopes and that this experience is added to it)" if error.code in (401, 403) else ""
 		print(f"run logs: Open Cloud said {error.code}{hint}; kept {len(runs)} already copied")
 		return
-	if not new:
+	if not added:
 		print(f"run logs: none new, {len(runs)} in all")
 		return
-	print(f"run logs: {len(new)} new, {save(runs)} in all")
+	print(f"run logs: {added} new, {save(runs)} in all")
 
 
 def merge(path):
