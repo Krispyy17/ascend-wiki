@@ -19,7 +19,7 @@ const PAGES = [
 const SLOT_ORDER = ["Shot", "Special", "Throw", "Dash", "Passive"];
 const SLOT_NAMES = { Shot: "Attack", Throw: "Grenade" };
 const slotName = (s) => SLOT_NAMES[s] || s;
-const FLOORS = [1, 3, 5, 10, 15, 20, 27];
+const FLOORS = [1, 5, 9, 11, 15, 19, 21, 25, 29];
 const LEVELS = [1, 2, 3, 4, 5];
 const SNOW = '<svg viewBox="-50 -50 100 100"><g stroke="currentColor" stroke-width="13" stroke-linecap="square">' +
 	'<line y1="-44" y2="44"/><line y1="-44" y2="44" transform="rotate(60)"/><line y1="-44" y2="44" transform="rotate(120)"/></g></svg>';
@@ -70,11 +70,20 @@ const gun = () => D.Weapons[(D.Weapon || {}).DEFAULT_WEAPON] || Object.values(D.
 // Powers and the grenade give damage as per cent of the gun's base hit (Build HIT_PERCENT).
 const hitDamage = (v) => Math.round(v * gun().Stats.Damage * (D.Build.HIT_PERCENT || 0.01));
 const scaling = () => Object.values(D.Scaling)[0];
-function healthScale(floor, players = 1) {
-	const H = scaling().Health;
-	return Math.min((1 + H.PerFloor * (floor - 1)) * (1 + H.PerPlayer * (players - 1)), H.Max);
+// The act a floor is in: each act is its rooms plus a boss floor (RoomService ReadAct).
+const floorAct = (floor) => Math.max(Math.ceil(floor / (scaling().Acts.Rooms + 1)), 1);
+// An enemy multiplier on a floor (RoomService BuildFloorPlan GrowScale).
+function growScale(rule, floor, players = 1) {
+	const grown = 1 + rule.PerFloor * (floor - 1) + (rule.PerAct || 0) * (floorAct(floor) - 1);
+	return Math.min(grown * (1 + (rule.PerPlayer || 0) * (players - 1)), rule.Max);
 }
-const damageScale = (floor) => Math.min(1 + scaling().Damage.PerFloor * (floor - 1), scaling().Damage.Max);
+const healthScale = (floor, players = 1) => growScale(scaling().Health, floor, players);
+const bossScale = (floor) => growScale(scaling().BossHealth || scaling().Health, floor, 1);
+const damageScale = (floor) => growScale(scaling().Damage, floor, 1);
+function aliveAt(floor) {
+	const a = scaling().Alive;
+	return Math.min(a.Base + Math.floor((floor - 1) / a.EveryFloors), a.Max) + (a.PerAct || 0) * (floorAct(floor) - 1);
+}
 function gunNumbers(stats) {
 	const rate = stats.FireRate / 60;
 	const perShot = stats.Damage * (stats.Pellets || 1);
@@ -401,14 +410,14 @@ function pageSystems() {
 	const rarTotal = sum(rar.map((r) => r.Weight || 0)) || 1, relicTotal = sum(rar.map((r) => r.RelicWeight || 0)) || 1;
 	const rarRows = relicOrder().map((r) => { const x = D.Build.RARITIES[r] || {}; return [`<b style="color:${x.Color}">${r}</b>`, pct((x.Weight || 0) / rarTotal), pct((x.RelicWeight || 0) / relicTotal), "x" + x.Scale, x.Price]; });
 	const sc = scaling();
-	const floorRows = FLOORS.map((f) => [f, "x" + round(healthScale(f, 1), 2), "x" + round(healthScale(f, 2), 2), "x" + round(healthScale(f, 4), 2), "x" + round(damageScale(f), 2),
+	const floorRows = FLOORS.map((f) => [`${f} <small>act ${floorAct(f)}</small>`, "x" + round(healthScale(f, 1), 2), "x" + round(healthScale(f, 2), 2), "x" + round(healthScale(f, 4), 2), "x" + round(bossScale(f), 2), "x" + round(damageScale(f), 2), aliveAt(f),
 		f >= sc.Tough.FromFloor ? pct(Math.min(sc.Tough.Chance + sc.Tough.ChancePerFloor * (f - sc.Tough.FromFloor), sc.Tough.MaxChance)) : "0%",
 		f >= sc.Affix.FromFloor ? pct(Math.min(sc.Affix.Chance + sc.Affix.PerFloor * (f - sc.Affix.FromFloor), sc.Affix.Max)) : "0%"]);
 	return head("Systems", BLURBS.systems) +
 		`<h2>Keywords</h2>${table(["Keyword", "Means"], kw)}
 		<h2>Rarities <small>powers roll one, relics have one</small></h2>${table(["Rarity", "Power chance", "Relic chance", "Power numbers", "Shop price"], rarRows, [1, 2, 3, 4])}
 		<h2>Power levels</h2><p class="blurb">Each level adds ${pct(D.Build.LEVEL_STEP)} of the base number, so level 5 is x${round(1 + D.Build.LEVEL_STEP * 4, 1)}</p>
-		<h2>Scaling by floor <small>enemy health and damage</small></h2>${table(["Floor", "HP solo", "HP duo", "HP 4 players", "Damage", "Brute chance", "Affix chance"], floorRows, [0, 1, 2, 3, 4, 5, 6])}`;
+		<h2>Scaling by floor <small>enemy health and damage, solo unless it says</small></h2>${table(["Floor", "HP solo", "HP duo", "HP 4 players", "Boss HP", "Damage", "At once", "Brute chance", "Affix chance"], floorRows, [1, 2, 3, 4, 5, 6, 7, 8])}`;
 }
 
 // runs -------------------------------------------------------------------------------------------------------------
