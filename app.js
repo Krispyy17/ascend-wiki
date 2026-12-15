@@ -348,7 +348,7 @@ function pageRooms() {
 	const kinds = sortBy(Object.values(D.Kinds), (k) => -k.Weight);
 	const total = sum(kinds.map((k) => k.Weight));
 	const kindRows = kinds.map((k) => {
-		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Repeat === false && "never twice in a row", k.Chests && `chests ${pct(k.Chests.Chance)}, up to ${k.Chests.Most}`, k.RewardMix && `relic pick of ${k.RewardMix.join(", ")}`, k.AlsoReward && `then a ${(deep(D.Rewards, `${k.AlsoReward}.Title`) || k.AlsoReward).toLowerCase()} pick`].filter(Boolean).join(", ");
+		const extra = [k.AffixChance && `${pct(k.AffixChance)} affixes`, k.Count && `x${k.Count} enemies`, k.RewardRarity && `${k.RewardRarity} reward`, k.Heal && `heals ${pct(k.Heal)}`, k.Restore && `heals everyone ${pct(k.Restore)} on arrival`, k.Bargain && `the ${k.Bargain.toLowerCase()} again`, k.Repeat === false && "never twice in a row", k.Chests && `chests ${pct(k.Chests.Chance)}, up to ${k.Chests.Most}`, k.RewardMix && `relic pick of ${k.RewardMix.join(", ")}`, k.AlsoReward && `then a ${(deep(D.Rewards, `${k.AlsoReward}.Title`) || k.AlsoReward).toLowerCase()} pick`].filter(Boolean).join(", ");
 		return [`<b style="color:${k.Color || "inherit"}">${esc(k.Title)}</b>`, k.Weight ? meter(k.Weight / total, k.Color) : '<span class="label">fixed</span>', k.Weight ? pct(k.Weight / total) : "", k.FromFloor, esc(deep(D.Rewards, `${k.Reward}.Title`) || k.Reward || ""), esc(extra)];
 	});
 	const myst = D.Kinds.Mystery && D.Kinds.Mystery.Becomes;
@@ -357,7 +357,7 @@ function pageRooms() {
 		${ev.Deals.map((d) => `<p>${d.Tier ? `<span class="label">tier ${d.Tier}</span> ` : ""}<b style="color:var(--text)">${esc(d.Title)}</b>, ${esc(d.Text)}</p>`).join("")}</article>`).join("");
 	const shop = Object.values(D.Shops)[0];
 	const slots = shop ? shop.Slots.map((s) => Object.keys(s)[0]) : [];
-	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.Price]);
+	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.PerFloor ? `${i.Price}, plus ${i.PerFloor} a floor` : i.Price]);
 	const acts = scaling().Acts;
 	const encs = sortBy(Object.values(D.Encounters || {}), (e) => e.FromFloor);
 	const encTotal = sum(encs.map((e) => e.Weight)) || 1;
@@ -367,7 +367,7 @@ function pageRooms() {
 		return [`<b>${esc(e.Name)}</b>`, meter(e.Weight / encTotal), pct(e.Weight / encTotal), e.FromFloor, esc((e.Kinds || []).join(", ")), esc(what)];
 	});
 	const layouts = Object.entries(D.Rooms).map(([n, r]) => `<article class="card" style="cursor:default"><h3>${esc(n)}</h3><div class="foot-row">${(r.Kinds || []).map((k) => stat("", k)).join("")}${(r.Bosses || []).map((b) => stat("Boss", titleOf(b))).join("")}</div></article>`).join("");
-	return head("Rooms", BLURBS.rooms, `<span class="label">${acts.Count} acts of ${acts.Rooms} rooms, a boss at the end of each</span>`) +
+	return head("Rooms", BLURBS.rooms, `<span class="label">${acts.Count} acts of ${acts.Rooms} rooms, a boss at the end of each${acts.Crossing ? `, every act after the first opening on a ${(deep(D.Kinds, `${acts.Crossing}.Title`) || acts.Crossing)}` : ""}</span>`) +
 		`<h2>Room kinds <small>chance among the rolled ones</small></h2>${table(["Kind", "", "Chance", "From floor", "Reward", "Also"], kindRows, [2, 3])}
 		${encRows.length ? `<h2>Encounters <small>what kind of fight a room is, rolled as it begins</small></h2>${table(["Encounter", "", "Chance", "From floor", "Rooms", "What changes"], encRows, [2, 3])}` : ""}
 		${myst ? `<h2>Mystery rooms <small>what they turn into</small></h2>${table(["Becomes", "", "Chance"], Object.entries(myst).map(([k, v]) => [esc(k), meter(v / mystTotal), pct(v / mystTotal)]), [2])}` : ""}
