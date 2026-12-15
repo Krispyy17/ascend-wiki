@@ -229,13 +229,30 @@ function pageRelics() {
 // enemies ----------------------------------------------------------------------------------------------------------
 function attackLine(e) {
 	const out = [];
-	if (e.Shot) out.push(`Shoots ${e.Shot.Damage} at ${e.Shot.Speed} studs/s`);
+	const many = (x, one, more) => (x && x.Aims && x.Aims.length > 1 ? `${x.Aims.length} ${more}` : one);
+	if (e.Shot) out.push(`Shoots ${many(e.Shot, "a shot", "shots")} for ${e.Shot.Damage} at ${e.Shot.Speed} studs/s`);
 	if (e.Bomb && e.Bomb.Range) out.push(`Blows up for ${e.Bomb.Damage} in ${e.Bomb.Radius} studs, ${e.Bomb.EnemyDamage} to enemies`);
-	else if (e.Bomb) out.push(`Lobs bombs, ${e.Bomb.Damage} in ${+(e.Bomb.Radius * (e.Size || 1)).toFixed(1)} studs`);
+	else if (e.Bomb) out.push(`Lobs ${many(e.Bomb, "a bomb", "bombs")}, ${e.Bomb.Damage} in ${+(e.Bomb.Radius * (e.Size || 1)).toFixed(1)} studs`);
 	if (!e.Shot && !e.Bomb) out.push(`Slams for ${e.Attack.Damage}, ${e.Attack.Windup}s wind up`);
+	if (e.Laser) out.push(`Charges a laser for ${e.Laser.Shot.Damage} over ${e.Laser.Windup}s, aim locked ${e.Laser.Lock}s before it fires`);
 	if (e.Fly) out.push(`Flies, circling ${e.Fly.Orbit} studs out`);
-	if (e.Aim) out.push(`Locks aim ${e.Aim.Lock}s before firing`);
+	if (e.Aim && e.Aim.Lock) out.push(`Locks aim ${e.Aim.Lock}s before firing`);
 	return out;
+}
+function actChange(part, key, v) {
+	if (key === "Repeat") return `${v} slams in a row`;
+	if (key === "Aims") return `${v.length} ${part === "Bomb" ? "bombs" : "shots"} at once`;
+	if (key === "Cooldown") return `${part === "Laser" ? "laser " : ""}every ${v}s`;
+	if (key === "Time" && part === "Bomb") return `bombs land in ${v}s`;
+	if (key === "Speed") return `shots at ${v} studs/s`;
+	if (key === "Damage") return `${part === "Attack" ? "hits" : part.toLowerCase()} for ${v}`;
+	if (key === "Range") return `slams from ${v} studs off`;
+	if (key === "Lunge") return `lunges at ${v} studs/s`;
+	return `${part} ${key} ${v}`;
+}
+function actsLines(e) {
+	if (!e.Acts) return [];
+	return Object.keys(e.Acts).sort().map((act) => `Act ${act} on: ` + Object.entries(e.Acts[act]).flatMap(([part, ch]) => Object.entries(ch).map(([k, v]) => actChange(part, k, v))).join(", "));
 }
 function enemyCard(e) {
 	const r = rosterOf(e.Name);
@@ -278,7 +295,9 @@ function drawerEnemy(e) {
 	return `<div class="lead"><img src="img/enemies/${e.Name}.png" alt="" style="height:90px"><div><h1>${esc(nameOf(e))}</h1></div></div>
 		<p class="text">${attackLine(e).map(esc).join(", ")}</p>${rows(facts.map(([k, v]) => [k, v == null ? null : esc(v)]))}
 		<h2>By floor <small>AK body shots, solo</small></h2>${table(["Floor", "Solo HP", "Duo HP", "Hits", "Time", "Hits you"], body, [0, 1, 2, 3, 4, 5])}
+		${e.Acts ? `<h2>Later acts</h2>${actsLines(e).map((l) => `<p class="text">${esc(l)}</p>`).join("")}` : ""}
 		${e.Shot ? `<h2>Shot</h2>${rows(detailPairs(e.Shot))}` : ""}${e.Bomb ? `<h2>Bomb</h2>${rows(detailPairs(e.Bomb))}` : ""}
+		${e.Laser ? `<h2>Laser</h2>${rows(detailPairs(Object.fromEntries(Object.entries(e.Laser).filter(([k]) => k !== "Shot"))))}` : ""}
 		<h2>Melee</h2>${rows(detailPairs(e.Attack))}`;
 }
 
@@ -357,7 +376,7 @@ function pageRooms() {
 		${ev.Deals.map((d) => `<p>${d.Tier ? `<span class="label">tier ${d.Tier}</span> ` : ""}<b style="color:var(--text)">${esc(d.Title)}</b>, ${esc(d.Text)}</p>`).join("")}</article>`).join("");
 	const shop = Object.values(D.Shops)[0];
 	const slots = shop ? shop.Slots.map((s) => Object.keys(s)[0]) : [];
-	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.PerFloor ? `${i.Price}, plus ${i.PerFloor} a floor` : i.Price]);
+	const items = Object.values(D.Items).filter((i) => !i.Free).map((i) => [`<b style="color:${i.Color}">${esc(i.Title)}</b>`, esc(i.Text || "A random relic"), i.Kind === "Relic" ? D.Build.RARITY_ORDER.map((r) => `${r} ${D.Build.RARITIES[r].Price}`).join(", ") : i.PerFloor ? `${i.Price}, plus ${i.PerFloor} a floor` : i.Rise ? `${i.Price}, plus ${i.Rise} each use` : i.Price]);
 	const acts = scaling().Acts;
 	const encs = sortBy(Object.values(D.Encounters || {}), (e) => e.FromFloor);
 	const encTotal = sum(encs.map((e) => e.Weight)) || 1;
