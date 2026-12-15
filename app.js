@@ -310,17 +310,15 @@ const MOVES = {
 	Lockdown: (m) => `A cell of chains round every player that closes as the windup ends and burns ${m.Burn} for ${m.Linger}s${m.Next ? `, then ${m.Next.join(" or ")}` : ""}`,
 	Call: (m) => `Calls ${m.Count} ${titleOf(m.Enemy)}s, never more than ${m.Most} up`,
 	Faultline: (m) => `${m.Lines} cracks star out to the walls and burn ${m.Burn} for ${m.Linger}s, ${m.Repeat} in a row, each star turned`,
-	Avalanche: (m) => `${m.Rows} rows of falling rock sweep across the room with one moving gap, ${m.Burn} each`,
 	Boulder: (m) => `A rock lands on you for ${m.Damage}, then rolls on and bounces off ${m.Bounces} wall, ${m.Roll.Damage} if it hits`,
 	Upheaval: (m) => `${m.Count} eruptions in a row under every player, ${m.Damage} each`,
-	Slam: (m) => `Leaps ${m.Height} studs up and lands on you, ${m.Damage} damage`,
+	Haul: (m, w) => `Drags everyone within ${m.Range} studs toward it at ${m.Speed} studs/s for ${m.Pull}s, then smashes everything within ${round(m.Radius * w.Size, 1)} studs of it for ${m.Damage}`,
+	Sweep: (m, w) => `With you within ${m.Within} studs: a low swing through the half circle in front of it, ${round(m.Radius * w.Size, 1)} studs out, ${m.Damage} damage`,
 	Burst: (m, w) => `${m.Shots} quick shots, ${w.Shot.Damage} each`,
 	Snipe: (m) => `${m.Repeat} near instant shots in a row at where you are heading, ${m.Shot.Damage} each`,
-	Pursuit: (m) => `${m.Repeat} short dashes at you, ${m.Damage} each, each ending in a ${m.Slash.Damage} slash`,
-	Snare: (m) => `A cell you cannot jump round where each player will be, a mine at each corner, then ${(m.Next || []).join(" or ")}`,
-	Rain: (m) => `Leaps ${m.Height} studs up and drops closing rings of shots round every player, ${m.Shot.Damage} each`,
-	Vault: (m) => `Kicks off a wall into a leap, ${m.Damage} where it lands`,
-	Stomp: (m) => `Stomps anyone within ${m.Trigger} studs, ${m.Damage} damage`,
+	Ricochet: (m) => `A shot that glances off up to ${m.Bounces} walls onto you, its whole path shown ${m.Lock}s first, ${m.Shot.Damage} damage`,
+	Blink: (m) => `Vanishes and comes out ${m.Behind} studs behind you, slashing the half circle in front of it ${m.Time}s later, ${m.Damage} damage`,
+	Afterimage: (m) => `Leaves ${m.Copies} still copies beside it; it and every copy snipe at once, ${m.Shot.Damage} each`,
 };
 const actBosses = () => scaling().Acts.Bosses || [];
 function bossList() {
